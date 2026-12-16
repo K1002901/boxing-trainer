@@ -76,6 +76,33 @@ h1,h2,.big{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:40
 #demo{width:100%;max-width:420px;aspect-ratio:1;display:block;margin:8px auto;background:#1b1b22;border-radius:16px}
 .pts{margin:0;padding-left:20px;display:grid;gap:6px}
 .goal{background:var(--panel);border-radius:12px;padding:12px;margin-top:12px}
+.inp{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:16px 'Noto Sans KR',sans-serif;padding:0 12px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inp.red{border-color:var(--red)}.inp.blue{border-color:#2f7bff}
+label.go{display:grid;place-items:center;cursor:pointer}
+.go.alt{background:var(--panel);border:1px solid var(--line);margin-top:8px}
+.spar-entry{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:linear-gradient(90deg,#3a1114,#10213f);border:0;border-radius:14px;padding:16px;min-height:64px}
+.spar-entry b{font:20px 'Black Han Sans'}
+.pill{background:rgba(0,0,0,.6);border-radius:22px;padding:0 14px;display:grid;place-items:center;min-height:44px;font-weight:800}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.board div{border-radius:14px;padding:14px;text-align:center}
+.board b{display:block;font:46px/1.1 'Black Han Sans'}
+.board .a{background:#5c1418}.board .b{background:#12305e}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left;color:var(--dim)}
+.vwrap{position:relative}
+#sparVid{width:100%;display:block;border-radius:12px;background:#000}
+#sparOv{position:absolute;left:0;top:0;pointer-events:none}
+.mom{background:var(--panel);border-radius:14px;padding:12px;margin-bottom:10px}
+.frames{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory}
+.frames img{width:78%;flex:none;border-radius:8px;scroll-snap-align:start}
+.mom p{margin:6px 0;font-size:14px;color:var(--dim)}
+.coach{font-size:14px;margin-top:8px;display:grid;gap:6px}
+.coach .ca{border-left:3px solid var(--red);padding-left:8px}.coach .cb{border-left:3px solid #2f7bff;padding-left:8px}
+.coach ul{margin:4px 0;padding-left:18px}
+.mom button{margin-top:8px;min-height:40px;border:1px solid var(--line);background:none;border-radius:10px;padding:0 12px}
+.bar.big{height:14px}
 .lvup{background:var(--gold);color:#111;border-radius:12px;padding:12px;margin:12px 0;font-weight:800;text-align:center}
 </style>
 </head>
@@ -104,6 +131,9 @@ h1,h2,.big{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:40
 
   <div class="sec">교육 과정 · 처음이면 여기부터</div>
   <div class="lessons" id="lessonList"></div>
+
+  <div class="sec">스파링</div>
+  <button class="spar-entry" id="sparEntry"><span><b>스파링 분석 (2인)</b><br><small style="color:var(--dim)">촬영 → 타격 점수 판정 → Claude 코칭</small></span><span>›</span></button>
 
   <div class="sec">훈련 모드</div>
   <div class="modes" id="modes"></div>
@@ -150,6 +180,57 @@ h1,h2,.big{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:40
   </div>
   <button class="go" id="lesGo">따라 하기 시작</button>
   <p class="note" id="lesErr"></p>
+</section>
+
+<section id="spar" class="screen">
+  <button class="back" id="sparHome">← 처음으로</button>
+  <h2 style="font-size:32px;margin:4px 0">스파링 분석</h2>
+  <p class="note" style="margin-top:0">두 선수의 펀치와 적중을 자동으로 세서 점수를 판정하고, 주요 장면을 Claude가 보고 선수별로 코칭합니다.</p>
+  <div class="sec">선수 이름 (시작할 때 화면 왼쪽 = 홍코너)</div>
+  <div class="names"><input id="nameA" class="inp red" placeholder="홍코너 (왼쪽)" maxlength="12"><input id="nameB" class="inp blue" placeholder="청코너 (오른쪽)" maxlength="12"></div>
+  <div class="sec">라운드 시간 (판정 단위)</div>
+  <div class="seg" id="sparRoundSeg"><button data-v="120">2분</button><button data-v="180">3분</button><button data-v="0">구분 없음</button></div>
+  <button class="go" id="sparRec">● 스파링 촬영</button>
+  <label class="go alt" for="sparFile">갤러리에서 영상 불러오기</label>
+  <input type="file" id="sparFile" accept="video/*" hidden>
+  <p class="note" id="sparErr"></p>
+  <p class="note">촬영 팁: 폰을 <b>가로로</b> 눕혀 옆에서 고정하고, 두 사람 전신이 계속 보이게 하세요. 3분 영상은 분석에 몇 분 걸릴 수 있습니다.</p>
+  <div class="sec">Claude 코칭 설정</div>
+  <input id="apiKey" class="inp" type="password" placeholder="Anthropic API 키 (sk-ant-…)" autocomplete="off">
+  <div class="row"><label for="keySave">이 기기에 키 저장</label><input type="checkbox" id="keySave"></div>
+  <div class="seg" id="modelSeg"><button data-v="claude-sonnet-5-5">Sonnet · 빠름</button><button data-v="claude-opus-5-5">Opus · 정밀</button></div>
+  <p class="note">키는 이 폰 브라우저에만 저장되고, 코칭을 요청할 때 Anthropic에만 전송됩니다. 사용한 만큼 API 요금이 나옵니다. 키가 없으면 결과 화면의 "코칭 자료 이미지 저장"으로 이미지를 받아 Claude 채팅에 올리고 코칭을 요청해도 됩니다.</p>
+</section>
+
+<section id="sparLive" class="screen" style="padding:0;position:fixed;inset:0;background:#000">
+  <video id="sparCam" playsinline muted autoplay style="width:100%;height:100%;object-fit:contain;display:block"></video>
+  <div class="tbar"><span class="pill" id="sparTimer">0:00</span><button id="sparStop">종료 → 분석</button></div>
+</section>
+
+<section id="sparWork" class="screen">
+  <h2 style="font-size:30px;margin:30px 0 12px">분석 중…</h2>
+  <div class="bar big"><i id="sparProg" style="width:0"></i></div>
+  <p class="note" id="sparProgTxt"></p>
+  <p class="note">화면을 켜 둔 채 기다려 주세요. 두 선수의 관절을 0.1초 단위로 추적합니다.</p>
+  <div class="btns" style="grid-template-columns:1fr"><button id="sparCancel">취소</button></div>
+</section>
+
+<section id="sparRes" class="screen">
+  <button class="back" id="sparBack">← 스파링 분석</button>
+  <h2 id="verdict" style="font-size:32px;margin:4px 0 10px"></h2>
+  <div class="board" id="board"></div>
+  <div class="sec">선수별 기록</div>
+  <table id="sparTable"></table>
+  <div id="roundsWrap"><div class="sec">라운드별 채점 (10점 머스트)</div><table id="roundsTable"></table></div>
+  <div class="sec">판정 표시 영상 · 빨강/파랑 뼈대, 적중 순간 표시</div>
+  <div class="vwrap"><video id="sparVid" controls playsinline></video><canvas id="sparOv"></canvas></div>
+  <div class="sec">Claude 코칭</div>
+  <div id="coachBox"><p class="note" style="margin:0">아래 버튼을 누르면 주요 장면 사진과 기록을 Claude가 보고 선수별 강점과 보완점을 알려줍니다.</p></div>
+  <button class="go" id="coachBtn">Claude 코칭 받기</button>
+  <div class="sec">주요 장면</div>
+  <div id="moments"></div>
+  <div class="btns"><button id="sheetBtn">코칭 자료 이미지 저장</button><button id="jsonBtn">분석 데이터 저장</button></div>
+  <p class="note">점수 기준: 머리 적중 2점, 몸통 적중 1점. 적중은 2D 영상으로 추정한 값이라, 두 사람이 겹쳐 보이는 각도에서는 실제와 다를 수 있습니다.</p>
 </section>
 
 <section id="train" class="screen">
@@ -844,6 +925,406 @@ let lastLesson=null;
 $('#againBtn').onclick=()=>{renderHome();if(lastLesson!==null){openLesson(lastLesson);stopDemo()}else show('home');startSession(lastAudio,lastLesson)};
 $('#nextLesBtn').onclick=()=>{renderHome();openLesson(G.lessonIdx+1)};
 $('#homeBtn').onclick=()=>{renderHome();show('home')};
+
+/* ================= 스파링 분석 ================= */
+const TV='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const PL_MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const COL={A:'#e3262f',B:'#2f7bff'};
+S.spar=Object.assign({nameA:'',nameB:'',round:180,model:'claude-sonnet-5-5',keySave:false,key:''},S.spar||{});
+const SP=S.spar;
+const nm=f=>(f==='A'?SP.nameA||'홍코너':SP.nameB||'청코너');
+const other=f=>f==='A'?'B':'A';
+let PL=null,SA=null,sparCancel=false;
+
+$('#nameA').value=SP.nameA;$('#nameB').value=SP.nameB;
+$('#nameA').oninput=e=>{SP.nameA=e.target.value.trim();save()};
+$('#nameB').oninput=e=>{SP.nameB=e.target.value.trim();save()};
+$('#keySave').checked=SP.keySave;if(SP.keySave)$('#apiKey').value=SP.key||'';
+$('#keySave').onchange=e=>{SP.keySave=e.target.checked;SP.key=SP.keySave?$('#apiKey').value.trim():'';save()};
+$('#apiKey').oninput=e=>{if(SP.keySave){SP.key=e.target.value.trim();save()}};
+(function(){
+  const segs=[['#sparRoundSeg','round',true],['#modelSeg','model',false]];
+  for(const [id,k,num] of segs){
+    const el=$(id),paint=()=>el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(SP[k])===b.dataset.v));
+    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;SP[k]=num?+b.dataset.v:b.dataset.v;save();paint()};paint();
+  }
+})();
+$('#sparEntry').onclick=()=>{$('#sparErr').textContent='';show('spar');scrollTo(0,0)};
+$('#sparHome').onclick=()=>{renderHome();show('home')};
+$('#sparBack').onclick=()=>{try{$('#sparVid').pause()}catch(e){}show('spar')};
+const sparMsg=m=>{$('#sparErr').innerHTML='<b style="color:var(--red)">'+esc(m)+'</b>';show('spar')};
+
+/* --- 촬영 --- */
+let camStream=null,camRec=null,camChunks=[],recT0=0,recTick=0,lastRound=0;
+$('#sparRec').onclick=async()=>{
+  speak('스파링 촬영을 시작합니다',1.1);
+  try{
+    if(!window.isSecureContext||!navigator.mediaDevices)throw new Error('https 주소의 크롬에서 열어야 카메라를 쓸 수 있습니다');
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+  }catch(e){sparMsg('카메라를 열 수 없습니다: '+(e.message||e));return}
+  $('#sparCam').srcObject=camStream;show('sparLive');
+  const mt=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+  try{camRec=new MediaRecorder(camStream,mt?{mimeType:mt,videoBitsPerSecond:4000000}:undefined)}catch(e){stopCamStream();sparMsg('이 브라우저는 녹화를 지원하지 않습니다');return}
+  camChunks=[];camRec.ondataavailable=e=>e.data.size&&camChunks.push(e.data);camRec.start(1000);
+  recT0=now();lastRound=0;beep(1100,.3);
+  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  camRec.wake=wake;
+  recTick=setInterval(()=>{
+    const el=now()-recT0;$('#sparTimer').textContent=fmt(el);
+    if(SP.round>0){const r=Math.floor(el/SP.round);if(r>lastRound){lastRound=r;beep(440,.6);speak(r+'라운드 종료',1.1)}}
+  },250);
+};
+function stopCamStream(){try{camStream&&camStream.getTracks().forEach(t=>t.stop())}catch(e){}camStream=null}
+$('#sparStop').onclick=()=>{
+  clearInterval(recTick);
+  if(!camRec)return;
+  const rec=camRec;camRec=null;
+  rec.onstop=()=>{
+    stopCamStream();try{rec.wake&&rec.wake.release()}catch(e){}
+    const blob=new Blob(camChunks,{type:rec.mimeType||'video/webm'});
+    if(!blob.size){sparMsg('녹화된 영상이 없습니다');return}
+    runAnalysis(blob);
+  };
+  try{rec.stop()}catch(e){stopCamStream();sparMsg('녹화를 끝내지 못했습니다')}
+};
+$('#sparFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)runAnalysis(f)};
+$('#sparCancel').onclick=()=>{sparCancel=true};
+
+/* --- 모델 --- */
+async function initPL(){
+  if(PL)return PL;
+  const m=await import(TV+'/vision_bundle.mjs');
+  const fs=await m.FilesetResolver.forVisionTasks(TV+'/wasm');
+  const mk=d=>m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:PL_MODEL,delegate:d},runningMode:'VIDEO',numPoses:2,
+    minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});
+  try{PL=await mk('GPU')}catch(e){PL=await mk('CPU')}
+  return PL;
+}
+const seeked=v=>new Promise(r=>{let done=false;const f=()=>{if(done)return;done=true;v.removeEventListener('seeked',f);r()};v.addEventListener('seeked',f);setTimeout(f,2000)});
+function setProg(k,t){$('#sparProg').style.width=Math.round(k*100)+'%';$('#sparProgTxt').textContent=t}
+
+/* --- 분석 실행 --- */
+async function runAnalysis(blob){
+  sparCancel=false;show('sparWork');setProg(0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
+  let pl;try{pl=await initPL()}catch(e){sparMsg('자세 인식 모델을 불러오지 못했습니다: '+(e.message||e));return}
+  const url=URL.createObjectURL(blob);
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+  try{await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(new Error('영상을 열 수 없습니다 (형식 미지원)'))})}
+  catch(e){sparMsg(e.message);return}
+  if(!isFinite(v.duration)){v.currentTime=1e7;await seeked(v);v.currentTime=0;await seeked(v)}
+  const dur=v.duration,W=v.videoWidth,H=v.videoHeight;
+  if(!(dur>1)){sparMsg('영상 길이를 읽을 수 없습니다');return}
+  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  const step=.1,samples=[];let cA=null,cB=null,ts=0;
+  const center=p=>{const L=p.lm,ok=i=>L[i][2]>.3;let ids=[23,24].filter(ok);if(ids.length<2)ids=[11,12].filter(ok);if(!ids.length)ids=[0];
+    return [ids.reduce((a,i)=>a+L[i][0],0)/ids.length,ids.reduce((a,i)=>a+L[i][1],0)/ids.length]};
+  const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const t0=now();
+  for(let t=0;t<dur;t+=step){
+    if(sparCancel){try{wake&&wake.release()}catch(e){}show('spar');return}
+    v.currentTime=t;await seeked(v);ts+=100;
+    let r;try{r=pl.detectForVideo(v,ts)}catch(e){samples.push({t,A:null,B:null});continue}
+    const poses=(r.landmarks||[]).map((lm,i)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[i]||[]).map(p=>[p.x,p.y,p.z])}));
+    poses.forEach(p=>p.c=center(p));
+    const smp={t,A:null,B:null};
+    if(poses.length>=2){
+      let [p,q]=poses;
+      if(!cA||!cB){if(p.c[0]>q.c[0])[p,q]=[q,p]}
+      else if(dd(p.c,cA)+dd(q.c,cB)>dd(p.c,cB)+dd(q.c,cA))[p,q]=[q,p];
+      smp.A=p;smp.B=q;
+    }else if(poses.length===1){
+      const p=poses[0];
+      if(!cA&&!cB){if(p.c[0]<W/2)smp.A=p;else smp.B=p}
+      else if(!cB||(cA&&dd(p.c,cA)<=dd(p.c,cB)))smp.A=p;else smp.B=p;
+    }
+    if(smp.A)cA=smp.A.c;if(smp.B)cB=smp.B.c;
+    samples.push(smp);
+    if(samples.length%5===0){
+      const k=t/dur,el=now()-t0,left=k>.02?el/k-el:0;
+      setProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''}`);
+    }
+  }
+  setProg(1,'점수 계산 · 주요 장면 캡처 중…');
+  SA=Object.assign({url,blob,dur,W,H,step,samples,coach:null},scoreSparring(samples,dur));
+  try{await captureMoments(v)}catch(e){}
+  try{wake&&wake.release()}catch(e){}
+  renderSpar();
+}
+
+/* --- 펀치·적중 판정 --- */
+const ARM={L:{sh:11,el:13,wr:15},R:{sh:12,el:14,wr:16}};
+const v3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function ang3(a,b,c){const u=[a[0]-b[0],a[1]-b[1],a[2]-b[2]],w=[c[0]-b[0],c[1]-b[1],c[2]-b[2]];const d=(u[0]*w[0]+u[1]*w[1]+u[2]*w[2])/(Math.hypot(...u)*Math.hypot(...w)+1e-6);return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI}
+function hitTest(wr,o){
+  if(!o)return null;
+  const L=o.lm,sw=Math.max(20,Math.abs(L[11][0]-L[12][0]),Math.hypot(L[11][0]-L[12][0],L[11][1]-L[12][1]));
+  if(L[0][2]>.3&&Math.hypot(wr[0]-L[0][0],wr[1]-L[0][1])<sw*.55)return 'head';
+  const xs=[L[11][0],L[12][0],L[23][0],L[24][0]],ys=[L[11][1],L[12][1],L[23][1],L[24][1]];
+  if(L[23][2]<.2&&L[24][2]<.2)return null;
+  const x0=Math.min(...xs)-sw*.05,x1=Math.max(...xs)+sw*.05,y0=Math.min(L[11][1],L[12][1]),y1=Math.max(L[23][1],L[24][1]);
+  if(wr[0]>x0&&wr[0]<x1&&wr[1]>y0&&wr[1]<y1)return 'body';
+  return null;
+}
+function scoreSparring(samples,dur){
+  const punches=[],guard={A:[0,0],B:[0,0]};
+  for(const f of ['A','B']){
+    const o=other(f);
+    const st={L:{prev:null,v:0,ev:null},R:{prev:null,v:0,ev:null}};
+    for(let i=0;i<samples.length;i++){
+      const sm=samples[i],P=sm[f];
+      if(!P||!P.wl.length){st.L.prev=st.R.prev=null;continue}
+      // 가드: 두 손목이 얼굴 근처
+      const L=P.lm,sw=Math.max(20,Math.abs(L[11][0]-L[12][0]));
+      if(L[15][2]>.4&&L[16][2]>.4&&L[0][2]>.4){
+        guard[f][1]++;
+        const up=[15,16].every(w=>Math.hypot(L[w][0]-L[0][0],L[w][1]-L[0][1])<sw*1.1&&L[w][1]<Math.max(L[11][1],L[12][1]));
+        if(up)guard[f][0]++;
+      }
+      for(const side of ['L','R']){
+        const h=st[side],I=ARM[side],w=P.wl;
+        if(P.lm[I.wr][2]<.35){h.prev=null;h.ev=null;continue}
+        const rel=[w[I.wr][0]-w[I.sh][0],w[I.wr][1]-w[I.sh][1],w[I.wr][2]-w[I.sh][2]];
+        if(h.prev&&sm.t-h.prev.t<.35)h.v=h.v*.3+v3(rel,h.prev.rel)/(sm.t-h.prev.t)*.7;else h.v=0;
+        h.prev={rel,t:sm.t};
+        if(!h.ev&&h.v>1.3){
+          const oc=sm[o];let role='lead';
+          if(oc){const ox=(oc.lm[11][0]+oc.lm[12][0])/2,sL=Math.abs(P.lm[11][0]-ox),sR=Math.abs(P.lm[12][0]-ox);
+            role=(side==='L'?sL<sR:sR<sL)?'lead':'rear'}
+          h.ev={t0:sm.t,start:rel,peakExt:0,ang:0,maxDisp:0,maxUp:0,maxHor:0,role,hit:null,tHit:0,n:0};
+        }
+        const ev=h.ev;
+        if(ev){
+          const ext=v3(w[I.sh],w[I.wr])/(v3(w[I.sh],w[I.el])+v3(w[I.el],w[I.wr])+1e-6);
+          if(ext>ev.peakExt){ev.peakExt=ext;ev.ang=ang3(w[I.sh],w[I.el],w[I.wr])}
+          const d=[rel[0]-ev.start[0],rel[1]-ev.start[1],rel[2]-ev.start[2]];
+          ev.maxDisp=Math.max(ev.maxDisp,Math.hypot(...d));ev.maxUp=Math.max(ev.maxUp,-d[1]);ev.maxHor=Math.max(ev.maxHor,Math.hypot(d[0],d[2]));
+          ev.n++;
+          if(!ev.hit){const hr=hitTest(P.lm[I.wr],sm[o]);if(hr){ev.hit=hr;ev.tHit=sm.t;ev.wrist=[P.lm[I.wr][0],P.lm[I.wr][1]]}}
+          if((h.v<.6&&ev.n>1)||sm.t-ev.t0>.8){
+            if(ev.maxDisp>=.12){
+              const type=ev.ang>=135&&ev.peakExt>=.72?'straight':(ev.maxUp>.09&&ev.maxUp>ev.maxHor*.85?'upper':'hook');
+              punches.push({f,t:ev.t0,role:ev.role,type,key:keyOf(ev.role,type),hit:ev.hit,tHit:ev.tHit,wrist:ev.wrist});
+            }
+            h.ev=null;
+          }
+        }
+      }
+    }
+  }
+  punches.sort((a,b)=>a.t-b.t);
+  const stats={};
+  for(const f of ['A','B']){
+    const mine=punches.filter(p=>p.f===f),landed=mine.filter(p=>p.hit);
+    const head=landed.filter(p=>p.hit==='head').length,body=landed.length-head;
+    const by={};for(const k of Object.keys(PUNCH))by[k]=mine.filter(p=>p.key===k).length;
+    stats[f]={thrown:mine.length,landed:landed.length,head,body,acc:mine.length?Math.round(landed.length/mine.length*100):0,
+      points:head*2+body,by,guard:guard[f][1]?Math.round(guard[f][0]/guard[f][1]*100):null,perMin:Math.round(mine.length/(dur/60))};
+  }
+  for(const f of ['A','B'])stats[f].received=stats[other(f)].landed;
+  // 라운드 채점
+  const rounds=[];
+  if(SP.round>0&&dur>SP.round*.4){
+    const n=Math.ceil(dur/SP.round-.15);
+    for(let r=0;r<n;r++){
+      const a=r*SP.round,b=r===n-1?dur+1:(r+1)*SP.round;
+      const pt=f=>punches.filter(p=>p.f===f&&p.hit&&p.t>=a&&p.t<b).reduce((s,p)=>s+(p.hit==='head'?2:1),0);
+      const pa=pt('A'),pb=pt('B');let sa=10,sb=10;
+      if(pa!==pb){const lo=pa>pb?'B':'A',diff=Math.abs(pa-pb),big=diff>=6&&Math.max(pa,pb)>=2*Math.min(pa,pb);
+        if(lo==='A')sa=big?8:9;else sb=big?8:9}
+      rounds.push({r:r+1,pa,pb,sa,sb});
+    }
+  }
+  const ta=rounds.length?rounds.reduce((s,r)=>s+r.sa,0):stats.A.points,tb=rounds.length?rounds.reduce((s,r)=>s+r.sb,0):stats.B.points;
+  let winner=ta>tb?'A':tb>ta?'B':null;
+  if(!winner&&rounds.length)winner=stats.A.points>stats.B.points?'A':stats.B.points>stats.A.points?'B':null;
+  // 주요 장면
+  const cands=punches.map(p=>{
+    const win=punches.filter(q=>Math.abs(q.t-p.t)<=1.5);
+    return {t:p.t,score:win.filter(q=>q.hit).length*3+win.length,win};
+  }).sort((a,b)=>b.score-a.score);
+  const moments=[];
+  for(const c of cands){
+    if(moments.length>=6)break;
+    if(moments.some(m=>Math.abs(m.t-c.t)<4))continue;
+    const mid=(Math.min(...c.win.map(q=>q.t))+Math.max(...c.win.map(q=>q.tHit||q.t)))/2;
+    moments.push({t:Math.max(.3,Math.min(dur-.3,mid)),punches:c.win});
+  }
+  moments.sort((a,b)=>a.t-b.t);
+  moments.forEach(m=>{
+    const part=f=>{const ps=m.punches.filter(p=>p.f===f);if(!ps.length)return `${nm(f)} 펀치 없음`;
+      return `${nm(f)} ${ps.map(p=>PUNCH[p.key].name+(p.hit?(p.hit==='head'?'(머리 적중)':'(몸통 적중)'):'')).join(', ')}`};
+    m.desc=part('A')+' / '+part('B');
+  });
+  return {punches,stats,rounds,winner,totalA:ta,totalB:tb,moments};
+}
+
+/* --- 그리기 --- */
+const SK=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[0,11],[0,12]];
+function drawPose(x,P,col,k){
+  if(!P)return;const L=P.lm;
+  x.strokeStyle=col;x.lineWidth=Math.max(2,4*k);x.lineCap='round';
+  for(const [a,b] of SK){if(L[a][2]<.3||L[b][2]<.3)continue;x.beginPath();x.moveTo(L[a][0]*k,L[a][1]*k);x.lineTo(L[b][0]*k,L[b][1]*k);x.stroke()}
+  x.fillStyle=col;for(const i of [15,16])if(L[i][2]>.3){x.beginPath();x.arc(L[i][0]*k,L[i][1]*k,Math.max(4,8*k),0,7);x.fill()}
+}
+const sampleAt=t=>SA.samples[Math.max(0,Math.min(SA.samples.length-1,Math.round(t/SA.step)))];
+function drawOverlay(x,t,k,full){
+  const sm=sampleAt(t);
+  drawPose(x,sm.A,COL.A,k);drawPose(x,sm.B,COL.B,k);
+  for(const f of ['A','B']){const P=sm[f];if(!P)continue;const L=P.lm;
+    const top=Math.min(...[0,11,12].map(i=>L[i][1]));const fs=Math.max(12,22*k);
+    x.font=`${fs}px 'Noto Sans KR',sans-serif`;x.textAlign='center';x.lineWidth=fs/5;x.strokeStyle='#000';x.fillStyle=COL[f];
+    x.strokeText(nm(f),L[0][0]*k,top*k-fs);x.fillText(nm(f),L[0][0]*k,top*k-fs)}
+  for(const p of SA.punches){
+    if(!p.hit||Math.abs(p.tHit-t)>(full?.35:.25))continue;
+    const r=Math.max(18,46*k);
+    x.strokeStyle='#ffde00';x.lineWidth=Math.max(3,6*k);x.beginPath();x.arc(p.wrist[0]*k,p.wrist[1]*k,r,0,7);x.stroke();
+    const fs=Math.max(14,28*k);x.font=`${fs}px 'Black Han Sans',sans-serif`;x.textAlign='center';x.lineWidth=fs/5;x.strokeStyle='#000';x.fillStyle='#ffde00';
+    const s=(p.hit==='head'?'머리 ':'몸통 ')+PUNCH[p.key].name;
+    x.strokeText(s,p.wrist[0]*k,p.wrist[1]*k-r-6);x.fillText(s,p.wrist[0]*k,p.wrist[1]*k-r-6);
+  }
+}
+async function captureMoments(v){
+  const cw=480,k=cw/SA.W,ch=Math.round(SA.H*k);
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
+  for(const m of SA.moments){
+    m.frames=[];
+    for(const dt of [-.6,0,.6]){
+      const t=Math.max(0,Math.min(SA.dur-.05,m.t+dt));
+      v.currentTime=t;await seeked(v);
+      x.drawImage(v,0,0,cw,ch);drawOverlay(x,t,k,false);
+      x.font="16px 'Noto Sans KR',sans-serif";x.textAlign='left';x.lineWidth=3;x.strokeStyle='#000';x.fillStyle='#fff';
+      x.strokeText(fmt(t)+'.'+Math.floor(t%1*10),8,22);x.fillText(fmt(t)+'.'+Math.floor(t%1*10),8,22);
+      m.frames.push(c.toDataURL('image/jpeg',.72));
+    }
+  }
+}
+
+/* --- 결과 화면 --- */
+let ovRaf=0;
+function renderSpar(){
+  const st=SA.stats;
+  $('#verdict').textContent=SA.winner?`${nm(SA.winner)} 판정승`:'무승부';
+  $('#board').innerHTML=['A','B'].map(f=>`<div class="${f.toLowerCase()}"><span>${esc(nm(f))}</span><b>${SA.rounds.length?(f==='A'?SA.totalA:SA.totalB):st[f].points}</b><small>${SA.rounds.length?'라운드 채점 합계':'타격 점수'}</small></div>`).join('');
+  const rows=[['타격 점수',f=>st[f].points],['던진 펀치',f=>st[f].thrown],['적중 (머리/몸통)',f=>`${st[f].landed} (${st[f].head}/${st[f].body})`],['적중률',f=>st[f].acc+'%'],
+    ['맞은 펀치',f=>st[f].received],['분당 펀치',f=>st[f].perMin],['가드 유지율',f=>st[f].guard==null?'-':st[f].guard+'%'],
+    ...Object.keys(PUNCH).map(k=>[PUNCH[k].name,f=>st[f].by[k]])];
+  $('#sparTable').innerHTML=`<tr><th></th><th style="color:${COL.A}">${esc(nm('A'))}</th><th style="color:${COL.B}">${esc(nm('B'))}</th></tr>`+
+    rows.map(([l,fn])=>`<tr><td>${esc(l)}</td><td>${esc(fn('A'))}</td><td>${esc(fn('B'))}</td></tr>`).join('');
+  $('#roundsWrap').style.display=SA.rounds.length?'':'none';
+  $('#roundsTable').innerHTML=`<tr><th>라운드</th><th style="color:${COL.A}">${esc(nm('A'))}</th><th style="color:${COL.B}">${esc(nm('B'))}</th></tr>`+
+    SA.rounds.map(r=>`<tr><td>${r.r}R (타격 ${r.pa}:${r.pb})</td><td>${r.sa}</td><td>${r.sb}</td></tr>`).join('');
+  renderMoments();renderCoach();
+  const vid=$('#sparVid');vid.src=SA.url;
+  show('sparRes');scrollTo(0,0);
+  cancelAnimationFrame(ovRaf);
+  const ov=$('#sparOv'),ox=ov.getContext('2d');
+  const tick=()=>{
+    if(!$('#sparRes').classList.contains('on')){ovRaf=0;return}
+    const w=vid.clientWidth,h=vid.clientHeight,dpr=devicePixelRatio||1;
+    if(ov.width!==Math.round(w*dpr)){ov.width=Math.round(w*dpr);ov.height=Math.round(h*dpr);ov.style.width=w+'px';ov.style.height=h+'px'}
+    ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,w,h);
+    const sc=Math.min(w/SA.W,h/SA.H),offx=(w-SA.W*sc)/2,offy=(h-SA.H*sc)/2;
+    ox.translate(offx,offy);drawOverlay(ox,vid.currentTime,sc,true);
+    ovRaf=requestAnimationFrame(tick);
+  };
+  ovRaf=requestAnimationFrame(tick);
+}
+function renderMoments(){
+  $('#moments').innerHTML=SA.moments.length?SA.moments.map((m,i)=>`<div class="mom">
+    <div class="frames">${(m.frames||[]).map(d=>`<img src="${d}" alt="장면 ${i+1}">`).join('')}</div>
+    <b>장면 ${i+1} · ${fmt(m.t)}</b><p>${esc(m.desc)}</p>
+    <div class="coach" id="mc${i}"></div>
+    <button data-t="${m.t}">영상에서 보기</button></div>`).join('')
+    :'<p class="note">펀치 교환이 감지되지 않았습니다. 두 사람 전신이 잘 보이게 다시 촬영해 보세요.</p>';
+}
+$('#moments').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;const v=$('#sparVid');v.currentTime=Math.max(0,+b.dataset.t-1.5);v.scrollIntoView({behavior:'smooth',block:'center'});v.play()};
+const li=a=>(a||[]).map(s=>`<li>${esc(s)}</li>`).join('');
+function renderCoach(){
+  const c=SA.coach;
+  if(!c){$('#coachBox').innerHTML='<p class="note" style="margin:0">아래 버튼을 누르면 주요 장면 사진과 기록을 Claude가 보고 선수별 강점과 보완점을 알려줍니다.</p>';return}
+  $('#coachBox').innerHTML=['A','B'].map(f=>{const o=(c.overall||{})[f]||{},d=(c.drills||{})[f]||[];
+    return `<div class="mom" style="border-left:4px solid ${COL[f]}"><b>${esc(nm(f))}</b>
+      <div class="sec" style="margin:8px 0 2px">강점</div><ul class="pts">${li(o.strengths)}</ul>
+      <div class="sec" style="margin:8px 0 2px">보완할 점</div><ul class="pts">${li(o.improve)}</ul>
+      ${d.length?`<div class="sec" style="margin:8px 0 2px">추천 훈련</div><ul class="pts">${li(d)}</ul>`:''}</div>`}).join('')+
+    (c.summary?`<p class="note">${esc(c.summary)}</p>`:'');
+  (c.moments||[]).forEach(m=>{
+    const el=$('#mc'+((m.scene|0)-1));if(!el)return;
+    const part=f=>{const o=m[f]||{};return `<div class="c${f.toLowerCase()}"><b>${esc(nm(f))}</b> 👍 ${esc(o.good||'-')}<br>🔧 ${esc(o.fix||'-')}</div>`};
+    el.innerHTML=(m.what?`<div>${esc(m.what)}</div>`:'')+part('A')+part('B');
+  });
+}
+function sparSummary(){
+  const st=SA.stats,f=k=>`${nm(k)}: 타격점수 ${st[k].points}, 던진 펀치 ${st[k].thrown}, 적중 ${st[k].landed}(머리 ${st[k].head}, 몸통 ${st[k].body}), 적중률 ${st[k].acc}%, 맞은 펀치 ${st[k].received}, 분당 펀치 ${st[k].perMin}, 가드 유지율 ${st[k].guard==null?'측정 불가':st[k].guard+'%'}, 펀치 종류 ${Object.keys(PUNCH).map(x=>PUNCH[x].name+' '+st[k].by[x]).join(', ')}`;
+  return `스파링 영상 ${fmt(SA.dur)} 자동 분석 결과 (2D 추정치)\n${f('A')}\n${f('B')}\n`+
+    (SA.rounds.length?'라운드 채점: '+SA.rounds.map(r=>`${r.r}R ${r.sa}-${r.sb}`).join(', ')+'\n':'')+
+    `판정: ${SA.winner?nm(SA.winner)+' 승':'무승부'}`;
+}
+
+/* --- Claude 코칭 --- */
+$('#coachBtn').onclick=async()=>{
+  if(!SA)return;
+  const key=($('#apiKey').value||SP.key||'').trim();
+  if(!key){$('#coachBox').innerHTML='<p class="note" style="margin:0;color:var(--red)">API 키가 없습니다. "← 스파링 분석"에서 키를 넣거나, 아래 "코칭 자료 이미지 저장"으로 받은 이미지를 Claude 채팅에 올리고 코칭을 요청하세요.</p>';return}
+  if(!SA.moments.length){$('#coachBox').innerHTML='<p class="note" style="margin:0">코칭할 장면이 없습니다.</p>';return}
+  const btn=$('#coachBtn');btn.disabled=true;btn.textContent='Claude가 장면을 보는 중…';
+  const A=nm('A'),B=nm('B');
+  const content=[{type:'text',text:sparSummary()}];
+  SA.moments.forEach((m,i)=>{
+    content.push({type:'text',text:`[장면 ${i+1}] ${fmt(m.t)} 전후 0.6초 간격 사진 3장. 자동 감지: ${m.desc}`});
+    (m.frames||[]).forEach(d=>content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d.split(',')[1]}}));
+  });
+  content.push({type:'text',text:
+`너는 경험 많은 복싱 코치다. 위는 아마추어 스파링 영상의 자동 분석 기록과 주요 장면 사진이다.
+사진에서 빨간 뼈대와 이름표는 "${A}"(A), 파란 뼈대는 "${B}"(B)이고, 노란 원은 자동으로 추정한 적중 위치다.
+자동 분석 수치는 2D 추정이라 틀릴 수 있으니 사진을 직접 보고 판단하고, 사진으로 판단하기 어려운 부분은 그렇다고 써라.
+가드 위치, 턱, 펀치 후 회수, 거리 조절, 스탠스와 발 위치, 반격 기회 같은 구체적 동작 위주로 짧게 써라.
+반드시 아래 JSON 형식으로만, 한국어로 답하라:
+{"summary":"경기 전체 한두 문장","overall":{"A":{"strengths":["…"],"improve":["…"]},"B":{"strengths":["…"],"improve":["…"]}},
+"moments":[{"scene":1,"what":"장면에서 일어난 일 한 문장","A":{"good":"…","fix":"…"},"B":{"good":"…","fix":"…"}}],
+"drills":{"A":["다음 훈련 추천"],"B":["…"]}}`});
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:SP.model,max_tokens:4000,messages:[{role:'user',content}]})});
+    const j=await r.json();
+    if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+    const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+    const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
+    SA.coach=JSON.parse(txt.slice(a,b+1));
+    renderCoach();
+    $('#coachBox').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    $('#coachBox').innerHTML='<p class="note" style="margin:0;color:var(--red)">코칭 요청 실패: '+esc(e.message||e)+'</p>';
+  }
+  btn.disabled=false;btn.textContent='Claude 코칭 다시 받기';
+};
+
+/* --- 내보내기 --- */
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+$('#sheetBtn').onclick=async()=>{
+  if(!SA)return;
+  const fw=480,fh=Math.round(SA.H*fw/SA.W),W=fw*3+40,head=320,rowH=fh+70;
+  const c=document.createElement('canvas');c.width=W;c.height=head+rowH*Math.max(1,SA.moments.length)+20;
+  const x=c.getContext('2d');x.fillStyle='#101014';x.fillRect(0,0,c.width,c.height);
+  x.fillStyle='#fff';x.font="40px 'Black Han Sans',sans-serif";x.fillText('스파링 분석 · '+(SA.winner?nm(SA.winner)+' 판정승':'무승부'),20,56);
+  x.font="20px 'Noto Sans KR',sans-serif";
+  let yy=96;sparSummary().split('\n').forEach((l,i)=>{x.fillStyle=i===1?COL.A:i===2?COL.B:'#ccc';yy=wrapText(x,l,20,yy,W-40)+34});
+  const imgs=await Promise.all(SA.moments.flatMap(m=>(m.frames||[]).map(d=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=d}))));
+  SA.moments.forEach((m,i)=>{
+    const y=head+i*rowH;x.fillStyle='#f5b700';x.font="22px 'Noto Sans KR',sans-serif";
+    x.fillText(`장면 ${i+1} · ${fmt(m.t)}  ${m.desc}`.slice(0,90),20,y+28);
+    for(let j=0;j<3;j++){const im=imgs[i*3+j];if(im)x.drawImage(im,20+j*(fw+0),y+44,fw-6,fh)}
+  });
+  c.toBlob(b=>download(b,'sparring-coaching.jpg'),'image/jpeg',.85);
+};
+function wrapText(x,text,px,py,maxW){let line='';for(const ch of text){if(x.measureText(line+ch).width>maxW){x.fillText(line,px,py);line=ch;py+=26}else line+=ch}x.fillText(line,px,py);return py}
+$('#jsonBtn').onclick=()=>{
+  if(!SA)return;
+  const out={date:new Date().toISOString(),duration:SA.dur,fighters:{A:nm('A'),B:nm('B')},stats:SA.stats,rounds:SA.rounds,winner:SA.winner?nm(SA.winner):null,
+    punches:SA.punches.map(p=>({fighter:nm(p.f),t:+p.t.toFixed(1),punch:PUNCH[p.key].name,hit:p.hit})),moments:SA.moments.map(m=>({t:+m.t.toFixed(1),desc:m.desc})),coach:SA.coach};
+  download(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),'sparring-analysis.json');
+};
 }
 </script>
 </body>
