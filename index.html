@@ -1298,7 +1298,7 @@ $('#sparStop').onclick=()=>{
   try{rec.stop()}catch(e){stopCamStream();sparMsg('녹화를 끝내지 못했습니다')}
 };
 $('#sparFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)runAnalysis(f)};
-$('#sparCancel').onclick=()=>{if(JOB.state==='run')sparCancel=true;else endJob()};
+$('#sparCancel').onclick=()=>{if(JOB.state==='run')sparCancel=true;else{if(JOB.state==='resume')jobClear();endJob()}};
 
 /* --- 모델 --- */
 async function initPL(){
@@ -1323,16 +1323,18 @@ function jobUI(state,title,txt){
   JOB.state=state;
   $('#jobCard').hidden=state==='idle';$('#jobTitle').textContent=title||'';
   if(txt!=null)$('#sparProgTxt').textContent=txt;
-  $('#sparCancel').textContent=state==='run'?'분석 취소':'닫기';
-  $('#jobView').hidden=state!=='done';
+  $('#sparCancel').textContent=state==='run'?'분석 취소':state==='resume'?'버리기':'닫기';
+  $('#jobView').hidden=state!=='done'&&state!=='resume';
+  $('#jobView').textContent=state==='resume'?'이어서 분석':'결과 보기';
   const pill=$('#jobPill');pill.hidden=state==='idle';pill.className=state==='done'?'done':state==='err'?'err':'';
   if(state==='done')$('#jobPillTxt').textContent='분석 완료 · 결과 보기';
+  if(state==='resume')pill.className='err';
   if(state==='err')$('#jobPillTxt').textContent='분석 실패 · 확인';
   $('#sparRec').disabled=state==='run';$('label[for="sparFile"]').style.opacity=state==='run'?.5:'';$('#sparFile').disabled=state==='run';
 }
 function endJob(){jobUI('idle')}
 function jobFail(m){jobUI('err','분석하지 못했습니다',m);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
-$('#jobView').onclick=()=>{if(SA){endJob();renderSpar()}};
+$('#jobView').onclick=()=>{if(JOB.state==='resume'){resumeJob();return}if(SA){endJob();renderSpar()}};
 $('#jobPill').onclick=()=>{
   if(JOB.state==='done'&&SA){endJob();renderSpar()}
   else goTab('spar');
@@ -1457,36 +1459,73 @@ const waitFree=async()=>{
     await sleep(400);
   }
 };
-async function runAnalysis(blob){
+// 인식 모델 시간값은 앱 전체에서 계속 증가해야 함(같은 모델을 여러 번 쓰기 때문)
+let PLts=0;
+const CHUNK=50;
+async function jobClear(meta){
+  try{
+    const m=meta||await IDB.get('job:meta');
+    if(m)for(let k=0;k<(m.chunks||0);k++)await IDB.del('job:chunk:'+k);
+    await IDB.del('job:meta');await IDB.del('job:video');
+  }catch(e){}
+}
+async function runAnalysis(blob,resume=null){
   if(JOB.state==='run')return;
   sparCancel=false;$('#sparErr').textContent='';
-  jobUI('run','스파링 분석 중','');setProg(0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
+  jobUI('run','스파링 분석 중','');setProg(resume?resume.next*resume.step/resume.dur:0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
   if($('#spar').classList.contains('on'))$('#jobCard').scrollIntoView({behavior:'smooth',block:'center'});
   let pl;try{pl=await initPL()}catch(e){jobFail('자세 인식 모델을 불러오지 못했습니다: '+(e.message||e));return}
+  // 새 작업이면 영상과 진행 정보를 저장해 두어, 페이지가 종료돼도 이어서 분석
+  let meta=resume;
+  if(!meta){
+    await jobClear();
+    meta={id:'j'+Date.now(),next:0,chunks:0,step:.1,dur:0,T:null};
+    try{await IDB.put('job:video',blob);await IDB.put('job:meta',meta)}catch(e){meta.noSave=true}
+  }
   const url=URL.createObjectURL(blob);
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
   try{await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(new Error('영상을 열 수 없습니다 (형식 미지원)'))})}
-  catch(e){jobFail(e.message);return}
+  catch(e){jobFail(e.message);jobClear(meta);return}
   if(!isFinite(v.duration)){v.currentTime=1e7;await seeked(v);v.currentTime=0;await seeked(v)}
   const dur=v.duration,W=v.videoWidth,H=v.videoHeight;
-  if(!(dur>1)){jobFail('영상 길이를 읽을 수 없습니다');return}
-  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  if(!(dur>1)){jobFail('영상 길이를 읽을 수 없습니다');jobClear(meta);return}
+  meta.dur=dur;
+  let wake=null;const lock=async()=>{try{if(!document.hidden&&(!wake||wake.released))wake=await navigator.wakeLock.request('screen')}catch(e){}};lock();
+  const onVis=()=>{if(!document.hidden)lock()};document.addEventListener('visibilitychange',onVis);
   const fw=240,fh=Math.max(2,Math.round(H*fw/W)),sc=fw/W;
   const fc=document.createElement('canvas');fc.width=fw;fc.height=fh;const fx=fc.getContext('2d',{willReadFrequently:true});
-  const step=.1,samples=[],T={A:newTrack(),B:newTrack()};let ts=0;
+  // 인식용 축소 프레임 (원본이 커도 빠르게)
+  const dw=Math.min(640,W),dh=Math.max(2,Math.round(H*dw/W));
+  const dc=document.createElement('canvas');dc.width=dw;dc.height=dh;const dx=dc.getContext('2d');
+  const step=meta.step,samples=[];
+  const T=meta.T||{A:newTrack(),B:newTrack()};
+  if(resume){
+    for(let k=0;k<meta.chunks;k++){const ch=await IDB.get('job:chunk:'+k);if(ch)samples.push(...ch)}
+    meta.next=samples.length;
+  }
   const center=p=>{const L=p.lm,ok=i=>L[i][2]>.3;let ids=[23,24].filter(ok);if(ids.length<2)ids=[11,12].filter(ok);if(!ids.length)ids=[0];
     return [ids.reduce((a,i)=>a+L[i][0],0)/ids.length,ids.reduce((a,i)=>a+L[i][1],0)/ids.length]};
-  const t0=now();let paused=0;
-  for(let t=0;t<dur;t+=step){
+  const save=async()=>{
+    if(meta.noSave)return;
+    const k=meta.chunks;
+    try{await IDB.put('job:chunk:'+k,samples.slice(k*CHUNK,(k+1)*CHUNK));meta.chunks=k+1;meta.next=samples.length;meta.T=T;await IDB.put('job:meta',meta)}catch(e){}
+  };
+  const t0=now(),startIdx=samples.length;let paused=0;
+  const total=Math.ceil(dur/step);
+  const finish=()=>{try{wake&&wake.release()}catch(e){}document.removeEventListener('visibilitychange',onVis)};
+  for(let i=samples.length;i<total;i++){
+    const t=i*step;
     const pw=now();await waitFree();paused+=now()-pw;
-    if(sparCancel){try{wake&&wake.release()}catch(e){}endJob();return}
-    v.currentTime=t;await seeked(v);ts+=100;
-    let r;try{r=pl.detectForVideo(v,ts)}catch(e){samples.push({t,A:null,B:null});continue}
-    let img=null;try{fx.drawImage(v,0,0,fw,fh);img=fx.getImageData(0,0,fw,fh).data}catch(e){}
-    const poses=(r.landmarks||[]).map((lm,i)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[i]||[]).map(p=>[p.x,p.y,p.z])}));
+    if(sparCancel){finish();endJob();jobClear(meta);return}
+    v.currentTime=t;await seeked(v);
+    let r=null;
+    try{dx.drawImage(v,0,0,dw,dh);PLts+=100;r=pl.detectForVideo(dc,PLts)}catch(e){}
+    if(!r){samples.push({t,A:null,B:null});continue}
+    let img=null;try{fx.drawImage(dc,0,0,fw,fh);img=fx.getImageData(0,0,fw,fh).data}catch(e){}
+    const poses=(r.landmarks||[]).map((lm,j)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[j]||[]).map(p=>[p.x,p.y,p.z])}));
     poses.forEach(p=>{p.c=center(p);p.bb=bboxOf(p.lm);p.h=img?appearance(img,fw,fh,p.lm,sc):null});
     // 겹침 정도 (겹치면 옷 색이 섞이므로 모델 갱신 안 함)
-    let ov=0;for(let i=0;i<poses.length;i++)for(let j=i+1;j<poses.length;j++)ov=Math.max(ov,iou(poses[i].bb,poses[j].bb));
+    let ov=0;for(let a=0;a<poses.length;a++)for(let c=a+1;c<poses.length;c++)ov=Math.max(ov,iou(poses[a].bb,poses[c].bb));
     const both=T.A.n>=8&&T.B.n>=8,distinct=both?appDist(T.A.h,T.B.h):0;
     const appW=!both?0:distinct<.12?.6:2.5;
     const as=assignPoses(poses,T,t,W,appW);
@@ -1494,20 +1533,36 @@ async function runAnalysis(blob){
     if(smp.A)updateTrack(T.A,smp.A,t,ov<.15);
     if(smp.B)updateTrack(T.B,smp.B,t,ov<.15);
     samples.push(smp);
+    if(samples.length%CHUNK===0)await save();
     if(samples.length%5===0){
-      const k=t/dur,el=now()-t0-paused,left=k>.02?el/k-el:0;
-      setProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''} · 다른 메뉴를 써도 됩니다`);
+      const k=t/dur,done=samples.length-startIdx,el=now()-t0-paused,left=done>10?el/done*(total-samples.length):0;
+      setProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''} · 다른 메뉴를 써도 됩니다. 다른 앱으로 나가면 멈췄다가, 돌아오면 이어서 진행합니다`);
     }
   }
   setProg(1,'선수 구분 보정 · 점수 계산 · 주요 장면 캡처 중…');
   const fx2=fixSwaps(samples,T);
   SA=Object.assign({url,blob,v,dur,W,H,step,samples,coach:null,track:fx2},scoreSparring(samples,dur));
   try{await waitFree();await captureMoments(v)}catch(e){}
-  try{wake&&wake.release()}catch(e){}
+  finish();jobClear(meta);
   jobUI('done','분석 완료',`${fmt(dur)} 영상 분석이 끝났습니다.`);
   beep(1000,.15);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
   if($('#spar').classList.contains('on')){endJob();renderSpar()}
 }
+// 중단된 분석이 있으면 안내
+async function checkResume(){
+  let m=null;try{m=await IDB.get('job:meta')}catch(e){}
+  if(!m||!m.dur||JOB.state!=='idle')return;
+  const pct=Math.round(Math.min(1,m.next*m.step/m.dur)*100);
+  jobUI('resume','이전 분석이 중단됐습니다',`${pct}%까지 분석해 두었습니다. 이어서 분석하면 남은 부분만 처리합니다.`);
+  setProg(m.next*m.step/m.dur);$('#jobPct').textContent=pct+'%';
+  $('#jobPillTxt').textContent='스파링 분석 이어하기 '+pct+'%';
+}
+async function resumeJob(){
+  let m=null,b=null;try{m=await IDB.get('job:meta');b=await IDB.get('job:video')}catch(e){}
+  if(!m||!b){jobFail('저장된 분석을 찾지 못했습니다. 영상을 다시 올려 주세요.');jobClear(m);return}
+  JOB.state='idle';runAnalysis(b,m);
+}
+setTimeout(checkResume,800);
 $('#swapBtn').onclick=async()=>{
   if(!SA)return;
   const b=$('#swapBtn');b.disabled=true;b.textContent='바꾸는 중…';
@@ -2150,8 +2205,8 @@ async function runImport(file){
   for(let fi=0,t=0;t<dur;fi++,t=fi/15){
     const pw=now();await impWait();paused+=now()-pw;
     if(impCancel){try{wake&&wake.release()}catch(e){}IMP={state:'idle'};$('#impJob').hidden=true;if(JOB.state==='idle')$('#jobPill').hidden=true;return}
-    v.currentTime=t;await seeked(v);ts+=67;
-    let r;try{r=pl.detectForVideo(v,ts)}catch(e){samples.push({t,A:null});continue}
+    v.currentTime=t;await seeked(v);
+    let r;try{PLts+=67;r=pl.detectForVideo(v,PLts)}catch(e){samples.push({t,A:null});continue}
     let img=null;try{fx.drawImage(v,0,0,fw,fh);img=fx.getImageData(0,0,fw,fh).data}catch(e){}
     const poses=(r.landmarks||[]).map((lm,i)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[i]||[]).map(p=>[p.x,p.y,p.z])}));
     poses.forEach(p=>{p.c=center(p);p.bb=bboxOf(p.lm);p.h=img?appearance(img,fw,fh,p.lm,sc):null});
