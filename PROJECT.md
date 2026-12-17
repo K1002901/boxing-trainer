@@ -17,6 +17,11 @@
 - 앱 전체가 `index.html` 한 파일. 수정 후 main에 push하면 1~2분 뒤 반영.
 - 주의: Claude 앱 안 미리보기·아티팩트 화면에서는 카메라와 음성(TTS)이 막힘 → 반드시 폰 크롬에서 https 주소로 열 것.
 
+## 앱 구조와 디자인 (2026-12-17 정리)
+- 하단 탭 5개: 홈 / 배우기 / 훈련 / 스파링 / 설정. 하위 화면은 상단 뒤로 버튼.
+- 디자인 규칙(색상 토큰, Pretendard 글꼴, 컴포넌트, 아이콘, Flutter 매핑)은 `DESIGN.md`에 정리.
+- 이모지 대신 SVG 선 아이콘 세트, 앱 아이콘(빨강 바탕 흰 글러브) `icons/`, `manifest.webmanifest`로 홈 화면에 추가 가능.
+
 ## 구현된 기능 (index.html)
 - **음성 콜**: Web Speech API(ko-KR). 소리 테스트 버튼, 상태 점검표(https·카메라·TTS·모델).
 - **자세 인식**: MediaPipe Pose(legacy `@mediapipe/pose@0.5.1675469404`, jsDelivr), modelComplexity 0, 월드 좌표 사용.
