@@ -221,6 +221,15 @@ body:not(.tabbed) #jobPill{bottom:calc(var(--safe-b) + 14px)}
 #jobPill .pbar i{display:block;height:100%;width:0;background:var(--gold)}
 #jobPill.done .pbar,#jobPill.err .pbar{display:none}
 @keyframes blink{50%{opacity:.3}}
+.lvtag{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;margin-right:6px;vertical-align:1px}
+.lv0{background:rgba(47,191,113,.16);color:var(--green)}.lv1{background:rgba(58,134,255,.16);color:var(--blue)}
+.lv2{background:rgba(255,178,26,.16);color:var(--gold)}.lv3{background:rgba(232,56,61,.18);color:var(--red)}
+.dots{letter-spacing:1px;color:var(--gold);font-size:12px}
+.found{display:grid;gap:1px;background:var(--line);border-radius:var(--r-lg);overflow:hidden}
+.found label{display:flex;gap:12px;align-items:center;background:var(--s1);padding:12px 14px;min-height:64px}
+.found input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.found .tx{flex:1}.found b{display:block;font-weight:700}.found small{display:block;color:var(--dim);font-size:13px}
+#lesVid{width:100%;border-radius:var(--r-lg);background:#000;display:block}
 .trackq{font-size:13px;color:var(--dim);background:var(--s1);border-radius:var(--r-md);padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .trackq button{border:0;background:var(--s2);border-radius:999px;padding:6px 12px;font-weight:700;flex:none}
 .coachcard.b{border-left-color:var(--blue)}
@@ -301,6 +310,9 @@ body:not(.tabbed) #jobPill{bottom:calc(var(--safe-b) + 14px)}
   </div>
   <div class="sec">교육 과정</div>
   <div class="lessons" id="lessonList"></div>
+  <div class="sec">영상으로 만든 콤보 레슨</div>
+  <div class="list"><button class="item" data-go="import"><span class="ibox red"><svg class="ic"><use href="#i-up"/></svg></span><span class="tx"><b>영상에서 콤보 가져오기</b><small>코치·선수 영상 → 콤보 인식 → 난이도 맞춰 레슨 추가</small></span><svg class="ic chev"><use href="#i-chev"/></svg></button></div>
+  <div class="lessons" id="customList" style="margin-top:10px"></div>
 </section>
 
 <!-- ===================== 탭: 훈련 ===================== -->
@@ -377,6 +389,12 @@ body:not(.tabbed) #jobPill{bottom:calc(var(--safe-b) + 14px)}
   <div class="topbar"><button class="iconbtn" id="lesBack" aria-label="뒤로"><svg class="ic"><use href="#i-back"/></svg></button><h1>교육 과정</h1></div>
   <h2 id="lesTitle" style="font-size:26px;font-weight:800;margin:0;letter-spacing:-.02em"></h2>
   <div id="lesSub" class="muted"></div>
+  <div id="lesVidWrap" hidden>
+    <div class="sec">원본 영상 · 해당 콤보 구간 반복</div>
+    <video id="lesVid" playsinline muted loop></video>
+    <div class="seg" id="lesRate" style="margin-top:8px"><button data-v="1">1배속</button><button data-v="0.5">0.5배속</button><button data-v="0.25">0.25배속</button></div>
+    <div class="sec">동작 시연</div>
+  </div>
   <canvas id="demo" width="600" height="600" style="margin-top:12px"></canvas>
   <p class="note" style="text-align:center;margin-top:8px" id="demoCap">금색 = 앞손 · 빨강 = 뒷손 · 거울을 보듯 따라 하세요</p>
   <div class="sec">핵심 포인트</div>
@@ -388,6 +406,29 @@ body:not(.tabbed) #jobPill{bottom:calc(var(--safe-b) + 14px)}
     <button class="btn sub" id="lesAudio">콜만 듣기</button>
   </div>
   <p class="note" id="lesErr"></p>
+  <button class="btn sub" id="lesDel" hidden>이 레슨 삭제</button>
+</section>
+
+<section id="importScr" class="screen">
+  <div class="topbar"><button class="iconbtn" data-back="learn" aria-label="뒤로"><svg class="ic"><use href="#i-back"/></svg></button><h1>영상에서 콤보 가져오기</h1></div>
+  <p class="note" style="margin-top:0">코치나 선수가 콤보를 치는 영상을 올리면, 펀치를 인식해 콤보로 묶고 난이도를 계산합니다. 내 레벨보다 어려운 콤보는 단계를 나누고 속도를 늦춰 레슨으로 추가합니다.</p>
+  <div class="sec">영상 속 선수 스탠스</div>
+  <div class="seg" id="impStance"><button data-v="auto">자동</button><button data-v="orthodox">오소독스</button><button data-v="southpaw">사우스포</button></div>
+  <label class="btn" for="impFile"><svg class="ic"><use href="#i-up"/></svg>영상 선택</label>
+  <input type="file" id="impFile" accept="video/*" hidden>
+  <p class="note">한 사람이 전신으로 나오는 영상이 가장 정확합니다. 여러 사람이 나오면 가장 크게 보이는 사람을 따라갑니다. 1분 이내 영상을 권장합니다.</p>
+  <div class="card job" id="impJob" hidden>
+    <div class="jobhead"><b id="impTitle">영상 분석 중</b><span id="impPct" class="muted"></span></div>
+    <div class="bar big"><i id="impProg" style="width:0"></i></div>
+    <p class="note" id="impTxt" style="margin-bottom:0"></p>
+    <button class="btn sub" id="impCancel">취소</button>
+  </div>
+  <div id="impResult" hidden>
+    <div class="sec" id="impHead">찾은 콤보</div>
+    <div class="found" id="impList"></div>
+    <p class="note" id="impNote"></p>
+    <button class="btn" id="impAdd">선택한 콤보를 레슨으로 추가</button>
+  </div>
 </section>
 
 <section id="roadmap" class="screen">
@@ -562,7 +603,7 @@ const LESSONS=[
 const KEY='boxingTrainer.v1';
 let S={xp:0,stance:'orthodox',round:90,cam:'user',sens:'normal',mode:1,rec:true,debug:false,unlock:false,best:{},history:[],lessons:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-S.lessons=S.lessons||{};
+S.lessons=S.lessons||{};S.custom=S.custom||[];S.impStance=S.impStance||'auto';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const levelOf=xp=>Math.floor(xp/200)+1;
 
@@ -591,6 +632,7 @@ function renderHome(){
     return `<button class="les ${done?'done':''} ${i===nextIdx?'next':''} ${lock?'lock':''}" data-i="${i}"><span class="n">${done?'<svg class="ic" style="width:18px;height:18px"><use href="#i-check"/></svg>':i+1}</span><span><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span></button>`;
   }).join('');
   $('#hist').innerHTML=S.history.slice(0,5).map(h=>`<div><span>${esc(h.date)} · ${esc(h.mode)}</span><span>${h.score||h.acc!==100?`${h.score}점 · ${h.acc}%`:'완료'}</span></div>`).join('')||'<div><span class="muted">아직 기록이 없습니다. 오늘의 훈련부터 시작해 보세요.</span></div>';
+  renderCustomList();
   const ni=LESSONS.findIndex(l=>!S.lessons[l.id]);
   if(ni<0){$('#todayLesTitle').textContent='교육 과정 완료';$('#todayLesSub').textContent='콤보 실전과 스파링으로 감각 유지';$('#todayLesBtn').textContent='복습'}
   else{$('#todayLesTitle').textContent=`레슨 ${ni+1} · ${LESSONS[ni].title}`;$('#todayLesSub').textContent=LESSONS[ni].goal;$('#todayLesBtn').textContent='열기'}
@@ -607,23 +649,48 @@ for(const [id,k] of [['#optRec','rec'],['#optDebug','debug'],['#optUnlock','unlo
 }
 /* ---------- 교육 과정 ---------- */
 let curLesson=null,demoRaf=0;
-$('#lessonList').onclick=e=>{
+$('#lessonList').onclick=$('#customList').onclick=e=>{
   const b=e.target.closest('.les');if(!b||b.classList.contains('lock'))return;
   openLesson(+b.dataset.i);
 };
+const LES=i=>i<LESSONS.length?LESSONS[i]:S.custom[i-LESSONS.length];
+const isCustom=i=>i>=LESSONS.length;
+function nextOf(i){
+  if(!isCustom(i))return i<LESSONS.length-1?i+1:null;
+  const l=LES(i);if(!l||!l.next)return null;
+  const k=S.custom.findIndex(c=>c.id===l.next);return k<0?null:LESSONS.length+k;
+}
+let lesVidUrl=null;
 function openLesson(i){
-  const l=LESSONS[i];curLesson=i;
-  $('#lesTitle').textContent=`${i+1}. ${l.title}`;
+  const l=LES(i);if(!l)return;curLesson=i;
+  $('#lesTitle').textContent=isCustom(i)?l.title:`${i+1}. ${l.title}`;
   $('#lesSub').textContent=l.sub+(S.lessons[l.id]?' · 통과함':'');
   $('#lesPts').innerHTML=l.pts.map(p=>`<li>${esc(p)}</li>`).join('');
   $('#lesGoal').innerHTML=`<b>통과 조건</b><br>${esc(l.goal)}`;
   $('#lesErr').textContent='';
+  $('#lesDel').hidden=!isCustom(i);
+  if(isCustom(i)){const pc=paceFor(l);$('#lesGoal').innerHTML=`<b>통과 조건</b><br>${esc(l.goal)}<br><span class="muted" style="font-size:13px">${esc(pc.note)}</span>`}
+  showLessonVideo(l);
   show('lesson');scrollTo(0,0);startDemo(l);
 }
-$('#lesBack').onclick=()=>{stopDemo();renderHome();show('learn');scrollTo(0,0)};
-$('#lesListen').onclick=()=>{const l=LESSONS[curLesson];speak(l.title+'. '+l.pts.join(' '),1.05)};
-$('#lesGo').onclick=()=>{stopDemo();lastAudio=false;lastLesson=curLesson;startSession(false,curLesson)};
-$('#lesAudio').onclick=()=>{stopDemo();lastAudio=true;lastLesson=curLesson;startSession(true,curLesson)};
+async function showLessonVideo(l){
+  const wrap=$('#lesVidWrap'),v=$('#lesVid');
+  wrap.hidden=true;v.pause();if(lesVidUrl){URL.revokeObjectURL(lesVidUrl);lesVidUrl=null}
+  if(!l.video)return;
+  let blob=null;try{blob=await IDB.get(l.video.id)}catch(e){}
+  if(!blob||LES(curLesson)!==l)return;
+  lesVidUrl=URL.createObjectURL(blob);v.src=lesVidUrl;wrap.hidden=false;
+  const {t0,t1}=l.video;
+  v.onloadedmetadata=()=>{v.currentTime=t0;v.play().catch(()=>{})};
+  v.ontimeupdate=()=>{if(v.currentTime>t1||v.currentTime<t0-.3)v.currentTime=t0};
+  paintRate(1);
+}
+function paintRate(r){$('#lesVid').playbackRate=r;$('#lesRate').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===r))}
+$('#lesRate').onclick=e=>{const b=e.target.closest('button');if(b)paintRate(+b.dataset.v)};
+$('#lesBack').onclick=()=>{stopDemo();$('#lesVid').pause();renderHome();show('learn');scrollTo(0,0)};
+$('#lesListen').onclick=()=>{const l=LES(curLesson);speak(l.title+'. '+l.pts.join(' '),1.05)};
+$('#lesGo').onclick=()=>{stopDemo();$('#lesVid').pause();lastAudio=false;lastLesson=curLesson;startSession(false,curLesson)};
+$('#lesAudio').onclick=()=>{stopDemo();$('#lesVid').pause();lastAudio=true;lastLesson=curLesson;startSession(true,curLesson)};
 
 /* 시연 애니메이션: 정면에서 보는 코치(거울처럼 따라 하기) */
 const POSE={
@@ -925,8 +992,9 @@ function judge(cur){
 const waitUntil=fn=>new Promise(r=>{const c=()=>fn()?r():setTimeout(c,40);c()});
 
 async function startSession(audioOnly=false,lessonIdx=null){
-  const lesson=lessonIdx===null?null:LESSONS[lessonIdx];
-  let mode=lesson?{id:'lesson',name:'레슨 '+(lessonIdx+1)+'. '+lesson.title,combos:lesson.combos||[]}:MODES[S.mode];
+  const lesson=lessonIdx===null?null:LES(lessonIdx);
+  const pace=lesson&&isCustom(lessonIdx)?paceFor(lesson):{win:1,rate:1.05};
+  let mode=lesson?{id:'lesson',name:isCustom(lessonIdx)?'내 콤보 · '+lesson.title:'레슨 '+(lessonIdx+1)+'. '+lesson.title,combos:lesson.combos||[]}:MODES[S.mode];
   if(audioOnly&&mode.id===0)mode=MODES[1];
   const errBox=lesson?$('#lesErr'):$('#loadNote');
   speak('준비',1.2);beep(880,.08);
@@ -1002,9 +1070,9 @@ async function startSession(audioOnly=false,lessonIdx=null){
       while(!G.aborted&&now()<G.end){
         let exp;do{exp=mode.combos[Math.floor(Math.random()*mode.combos.length)]}while(mode.combos.length>1&&exp===last);last=exp;
         G.cur={exp,det:[],issues:[],t0:now()};G.phase='call';G.judge=null;
-        await speak(exp.map(k=>PUNCH[k].name).join(', '),lesson?1.05:1.25);
+        await speak(exp.map(k=>PUNCH[k].name).join(', '),lesson?pace.rate:1.25);
         G.cur.callEnd=now();
-        const win=(lesson?1.8:1.1)+(lesson?.8:.6)*exp.length;
+        const win=((lesson?1.8:1.1)+(lesson?.8:.6)*exp.length)*(lesson?pace.win:1);
         await waitUntil(()=>G.aborted||now()-G.cur.callEnd>win||(G.cur.det.length>=exp.length&&now()-G.lastPunch>.5));
         if(G.aborted)break;
         G.phase='rest';
@@ -1146,7 +1214,7 @@ function showResult(blob){
   S.history=S.history.slice(0,30);save();
 
   const nb=$('#nextLesBtn');
-  nb.style.display=lesson&&G.passed&&G.lessonIdx<LESSONS.length-1?'':'none';
+  nb.style.display=lesson&&G.passed&&nextOf(G.lessonIdx)!=null?'':'none';
   $('#resHead').textContent=`${lesson?(G.passed?'통과 · ':'아직 통과 못함 · '):''}${m.name} · ${S.stance==='orthodox'?'오소독스':'사우스포'} · XP +${xpGain}${isBest?' · 최고 기록!':''}`;
   const unlocked=MODES.filter(x=>x.unlock>S.xp-xpGain&&x.unlock<=S.xp);
   $('#lvUp').innerHTML=(levelOf(S.xp)>beforeLv?`<div class="lvup">레벨 업! Lv.${levelOf(S.xp)}</div>`:'')+unlocked.map(x=>`<div class="lvup">새 모드 열림: ${esc(x.name)}</div>`).join('');
@@ -1167,7 +1235,7 @@ function showResult(blob){
 $('#timeline').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=$('#playback');v.currentTime=Math.max(0,+b.dataset.t-.5);v.play()};
 let lastLesson=null;
 $('#againBtn').onclick=()=>{renderHome();if(lastLesson!==null){openLesson(lastLesson);stopDemo()}else show('trainTab');startSession(lastAudio,lastLesson)};
-$('#nextLesBtn').onclick=()=>{renderHome();openLesson(G.lessonIdx+1)};
+$('#nextLesBtn').onclick=()=>{renderHome();const n=nextOf(G.lessonIdx);if(n!=null)openLesson(n)};
 $('#homeBtn').onclick=()=>goTab('home');
 
 /* ================= 스파링 분석 ================= */
@@ -1483,13 +1551,14 @@ function scoreSparring(samples,dur){
         const h=st[side],I=ARM[side],w=P.wl;
         if(P.lm[I.wr][2]<.35){h.prev=null;h.ev=null;continue}
         const rel=[w[I.wr][0]-w[I.sh][0],w[I.wr][1]-w[I.sh][1],w[I.wr][2]-w[I.sh][2]];
+        const pRel=h.prev&&sm.t-h.prev.t<.35?h.prev.rel:rel;
         if(h.prev&&sm.t-h.prev.t<.35)h.v=h.v*.3+v3(rel,h.prev.rel)/(sm.t-h.prev.t)*.7;else h.v=0;
         h.prev={rel,t:sm.t};
         if(!h.ev&&h.v>1.3){
           const oc=sm[o];let role='lead';
           if(oc){const ox=(oc.lm[11][0]+oc.lm[12][0])/2,sL=Math.abs(P.lm[11][0]-ox),sR=Math.abs(P.lm[12][0]-ox);
             role=(side==='L'?sL<sR:sR<sL)?'lead':'rear'}
-          h.ev={t0:sm.t,start:rel,peakExt:0,ang:0,maxDisp:0,maxUp:0,maxHor:0,role,hit:null,tHit:0,n:0};
+          h.ev={t0:sm.t,start:pRel,peakExt:0,ang:0,maxDisp:0,maxUp:0,maxHor:0,role,hit:null,tHit:0,n:0};
         }
         const ev=h.ev;
         if(ev){
@@ -1829,6 +1898,7 @@ document.addEventListener('click',e=>{
   if(g.startsWith('tab-')){goTab(g.slice(4));return}
   if(g==='roadmap'){renderRoad();show('roadmap')}
   else if(g==='gear'){renderGear();show('gear')}
+  else if(g==='import'){openImport()}
   else{renderRoutine(g);show('routine')}
   scrollTo(0,0);
 });
@@ -1947,6 +2017,235 @@ $('#gPause').onclick=()=>{if(!RUN)return;RUN.paused=!RUN.paused;RUN.last=now();$
 $('#gSkip').onclick=()=>{if(RUN)nextStep()};
 $('#gStop').onclick=()=>finishRoutine(false);
 $('#gHome').onclick=()=>goTab('home');
+
+/* ================= 영상에서 콤보 가져오기 ================= */
+const IDB={
+  db:null,
+  open(){if(this.db)return Promise.resolve(this.db);return new Promise((r,j)=>{const q=indexedDB.open('boxingTrainer',1);q.onupgradeneeded=()=>q.result.createObjectStore('blobs');q.onsuccess=()=>{this.db=q.result;r(q.result)};q.onerror=()=>j(q.error)})},
+  async put(k,v){const db=await this.open();return new Promise((r,j)=>{const tx=db.transaction('blobs','readwrite');tx.objectStore('blobs').put(v,k);tx.oncomplete=()=>r();tx.onerror=()=>j(tx.error)})},
+  async get(k){const db=await this.open();return new Promise((r,j)=>{const q=db.transaction('blobs').objectStore('blobs').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})},
+  async del(k){const db=await this.open();return new Promise(r=>{const tx=db.transaction('blobs','readwrite');tx.objectStore('blobs').delete(k);tx.oncomplete=()=>r();tx.onerror=()=>r()})}
+};
+const LVN=['입문','초급','중급','상급'];
+// 난이도: 펀치 수, 펀치 종류 가중치, 같은 손 연타, 기술 종류 수, 원본 템포
+const PW={jab:.2,straight:.35,hook:.8,upper:.9,rhook:1.1,lupper:1.2};
+function comboDiff(keys,gap){
+  let d=(keys.length-1)+keys.reduce((a,k)=>a+PW[k],0);
+  for(let i=1;i<keys.length;i++)if(PUNCH[keys[i]].hand===PUNCH[keys[i-1]].hand)d+=.6;
+  d+=(new Set(keys.map(k=>PUNCH[k].type)).size-1)*.4;
+  if(gap&&keys.length>1){if(gap<.35)d+=1;else if(gap<.5)d+=.5}
+  return Math.round(d*10)/10;
+}
+const diffLevel=d=>d<2?0:d<4?1:d<6.5?2:3;
+function paceFor(l){
+  const gap=(l.level||0)-S.lvl;
+  if(gap>=2)return {win:1.45,rate:.95,note:`내 레벨(${LVN[S.lvl]})보다 많이 어려워 콜 간격을 크게 늘렸습니다.`};
+  if(gap===1)return {win:1.2,rate:1,note:`내 레벨(${LVN[S.lvl]})보다 한 단계 어려워 콜 간격을 조금 늘렸습니다.`};
+  if(gap<=-1)return {win:.8,rate:1.25,note:`내 레벨(${LVN[S.lvl]})보다 쉬워 원본에 가까운 빠른 템포로 연습합니다.`};
+  return {win:1,rate:1.1,note:`내 레벨(${LVN[S.lvl]})에 맞는 난이도입니다.`};
+}
+function renderCustomList(){
+  const el=document.getElementById('customList');if(!el)return;
+  el.innerHTML=S.custom.map((l,k)=>{const i=LESSONS.length+k,done=S.lessons[l.id];
+    return `<button class="les ${done?'done':''}" data-i="${i}"><span class="n">${done?'<svg class="ic" style="width:18px;height:18px"><use href="#i-check"/></svg>':'<svg class="ic" style="width:17px;height:17px;--glove-cut:#1F222A"><use href="#i-glove"/></svg>'}</span><span><b><span class="lvtag lv${l.level}">${['입문','초급','중급','상급'][l.level]}</span>${esc(l.title)}</b><small>${esc(l.sub)}</small></span></button>`}).join('');
+  el.hidden=!S.custom.length;
+}
+const TIP={jab:'잽: 앞손을 일직선으로 빠르게 뻗고 같은 길로 바로 회수합니다.',straight:'스트레이트: 뒷발 뒤꿈치를 돌리며 골반과 어깨를 함께 회전시킵니다.',
+  hook:'훅: 팔꿈치를 어깨 높이로 들고 앞발을 축으로 몸통을 돌려 짧게 칩니다.',rhook:'리어 훅: 뒷발을 돌리며 몸통 회전으로 칩니다. 팔로만 휘두르지 않습니다.',
+  upper:'어퍼: 무릎을 살짝 굽혔다 펴는 힘으로 아래에서 위로 올립니다.',lupper:'리드 어퍼: 앞 무릎을 굽혔다 펴며 올리고 바로 회수합니다.'};
+function comboTips(keys,full,gap,stage){
+  const pts=[];
+  if(stage)pts.push(`원래 콤보는 ${comboTxt(full)}입니다. ${stage.j+1}단계에서는 앞의 ${keys.length}개만 연습합니다.`);
+  [...new Set(keys)].forEach(k=>pts.push(TIP[k]));
+  let same=false,alt=0;for(let i=1;i<keys.length;i++){if(PUNCH[keys[i]].hand===PUNCH[keys[i-1]].hand)same=true;else alt++}
+  if(same)pts.push('같은 손 연타는 첫 펀치를 끝까지 당기지 말고, 반쯤 회수한 곳에서 다음 펀치를 출발합니다.');
+  if(alt>=2)pts.push('좌우 교대 연타는 몸통 회전을 끊지 말고 진자처럼 이어 붙입니다.');
+  if(gap&&keys.length>1)pts.push(`원본 영상의 펀치 간격은 약 ${gap.toFixed(2)}초입니다. 처음엔 천천히, 익숙해지면 원본 템포에 맞춥니다.`);
+  pts.push('마지막 펀치 뒤 두 손이 모두 가드로 돌아와야 콤보가 끝난 것입니다.');
+  return pts;
+}
+
+/* --- 한 사람 펀치 인식 --- */
+function detectSolo(samples){
+  // 팔 펴짐(ext)의 상승-하강을 한 펀치로 보고, 하강 후 다시 펴지면 새 펀치로 나눔(같은 손 연타)
+  const out=[],st={L:{prev:null,v:0,ev:null},R:{prev:null,v:0,ev:null}};
+  const fin=(ev,side)=>{if(ev.maxDisp>=.12&&ev.peakExt-ev.startExt>=.1)out.push({t:ev.t0,side,type:ev.ang>=135&&ev.peakExt>=.72?'straight':(ev.maxUp>.09&&ev.maxUp>ev.maxHor*.85?'upper':'hook')})};
+  const mk=(t,start,ext)=>({t0:t,start,startExt:ext,peakExt:ext,ang:0,maxDisp:0,maxUp:0,maxHor:0,n:0,dropped:false,minExt:ext});
+  for(const sm of samples){
+    const P=sm.A;
+    if(!P||!P.wl.length){st.L.prev=st.R.prev=null;continue}
+    const w=P.wl;
+    for(const side of ['L','R']){
+      const h=st[side],I=ARM[side];
+      if(P.lm[I.wr][2]<.35){h.prev=null;if(h.ev){fin(h.ev,side);h.ev=null}continue}
+      const rel=[w[I.wr][0]-w[I.sh][0],w[I.wr][1]-w[I.sh][1],w[I.wr][2]-w[I.sh][2]];
+      const ext=v3(w[I.sh],w[I.wr])/(v3(w[I.sh],w[I.el])+v3(w[I.el],w[I.wr])+1e-6);
+      const ok=h.prev&&sm.t-h.prev.t<.35,pRel=ok?h.prev.rel:rel,pExt=ok?h.prev.ext:ext;
+      h.v=ok?h.v*.3+v3(rel,h.prev.rel)/(sm.t-h.prev.t)*.7:0;
+      const er=ok?(ext-pExt)/(sm.t-h.prev.t):0,go=h.v>.95||er>1.2;
+      h.prev={rel,ext,t:sm.t};
+      if(!h.ev){if(go)h.ev=mk(sm.t,pRel,pExt);else continue}
+      let ev=h.ev;
+      if(ev.dropped&&ext>ev.minExt+.12&&go){fin(ev,side);ev=h.ev=mk(sm.t,pRel,pExt)}
+      if(ext>ev.peakExt){ev.peakExt=ext;ev.ang=ang3(w[I.sh],w[I.el],w[I.wr])}
+      if(!ev.dropped&&ext<ev.peakExt-.12){ev.dropped=true;ev.minExt=ext}
+      if(ev.dropped)ev.minExt=Math.min(ev.minExt,ext);
+      const d=[rel[0]-ev.start[0],rel[1]-ev.start[1],rel[2]-ev.start[2]];
+      ev.maxDisp=Math.max(ev.maxDisp,Math.hypot(...d));ev.maxUp=Math.max(ev.maxUp,-d[1]);ev.maxHor=Math.max(ev.maxHor,Math.hypot(d[0],d[2]));ev.n++;
+      const back=ev.dropped&&(h.v<.6||ext<=ev.startExt+.08);
+      if(back||sm.t-ev.t0>.9||(!ev.dropped&&h.v<.3&&ev.n>4)){fin(ev,side);h.ev=null}
+    }
+  }
+  for(const side of ['L','R'])if(st[side].ev)fin(st[side].ev,side);
+  return out.sort((a,b)=>a.t-b.t);
+}
+function groupCombos(ps){
+  const g=[];let cur=[];
+  for(const p of ps){if(cur.length&&(p.t-cur[cur.length-1].t>.75||cur.length>=6)){g.push(cur);cur=[]}cur.push(p)}
+  if(cur.length)g.push(cur);return g;
+}
+function guessLead(ps){
+  const groups=groupCombos(ps).filter(g=>g.length>=2);
+  const cnt={L:0,R:0};
+  for(const g of groups)if(g[0].type==='straight')cnt[g[0].side]++;
+  if(cnt.L===cnt.R){for(const p of ps)if(p.type==='straight')cnt[p.side]+=.1}
+  return cnt.R>cnt.L?'R':'L';
+}
+
+/* --- 가져오기 화면 --- */
+let IMP={state:'idle'},impCancel=false;
+function openImport(){
+  const el=$('#impStance');el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.impStance));
+  if(IMP.state==='done'){$('#jobPill').hidden=JOB.state==='idle';}
+  show('importScr');scrollTo(0,0);
+}
+$('#impStance').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.impStance=b.dataset.v;save();openImport()};
+$('#impFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)runImport(f)};
+$('#impCancel').onclick=()=>{if(IMP.state==='run')impCancel=true;else{IMP={state:'idle'};$('#impJob').hidden=true}};
+function impProg(k,t){
+  const pc=Math.round(k*100)+'%';$('#impProg').style.width=pc;$('#impPct').textContent=IMP.state==='run'?pc:'';if(t!=null)$('#impTxt').textContent=t;
+  if(JOB.state==='idle'&&IMP.state==='run'){const pl=$('#jobPill');pl.hidden=false;pl.className='';$('#jobPillTxt').textContent='콤보 영상 분석 '+pc;$('#jobPillBar').style.width=pc}
+}
+function impFail(m){IMP={state:'idle'};$('#impTitle').textContent='분석하지 못했습니다';$('#impTxt').textContent=m;$('#impPct').textContent='';$('#impCancel').textContent='닫기';if(JOB.state==='idle')$('#jobPill').hidden=true}
+const impWait=async()=>{while(!impCancel&&(document.hidden||running||camRec)){$('#impTxt').textContent=document.hidden?'앱이 화면에 없어서 잠시 멈췄습니다':'카메라를 쓰는 중이라 잠시 멈췄습니다';await sleep(400)}};
+async function runImport(file){
+  if(IMP.state==='run')return;
+  $('#impJob').hidden=false;$('#impResult').hidden=true;$('#impCancel').textContent='취소';
+  if(JOB.state==='run'){$('#impTitle').textContent='잠시 후 다시 시도해 주세요';$('#impTxt').textContent='스파링 분석이 진행 중입니다. 끝난 뒤 다시 영상을 선택하세요.';$('#impCancel').textContent='닫기';return}
+  IMP={state:'run',name:(file.name||'영상').replace(/\.[^.]+$/,'').slice(0,20),blob:file};impCancel=false;
+  $('#impTitle').textContent='영상 분석 중';impProg(0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
+  let pl;try{pl=await initPL()}catch(e){impFail('자세 인식 모델을 불러오지 못했습니다: '+(e.message||e));return}
+  const url=URL.createObjectURL(file);
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+  try{await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(new Error('영상을 열 수 없습니다 (형식 미지원)'))})}catch(e){impFail(e.message);return}
+  if(!isFinite(v.duration)){v.currentTime=1e7;await seeked(v);v.currentTime=0;await seeked(v)}
+  const dur=v.duration,W=v.videoWidth,H=v.videoHeight;
+  if(!(dur>1)){impFail('영상 길이를 읽을 수 없습니다');return}
+  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  const fw=240,fh=Math.max(2,Math.round(H*fw/W)),sc=fw/W;
+  const fc=document.createElement('canvas');fc.width=fw;fc.height=fh;const fx=fc.getContext('2d',{willReadFrequently:true});
+  const center=p=>{const L=p.lm,ok=i=>L[i][2]>.3;let ids=[23,24].filter(ok);if(ids.length<2)ids=[11,12].filter(ok);if(!ids.length)ids=[0];
+    return [ids.reduce((a,i)=>a+L[i][0],0)/ids.length,ids.reduce((a,i)=>a+L[i][1],0)/ids.length]};
+  const samples=[],T=newTrack();let ts=0;const t0=now();let paused=0;
+  for(let fi=0,t=0;t<dur;fi++,t=fi/15){
+    const pw=now();await impWait();paused+=now()-pw;
+    if(impCancel){try{wake&&wake.release()}catch(e){}IMP={state:'idle'};$('#impJob').hidden=true;if(JOB.state==='idle')$('#jobPill').hidden=true;return}
+    v.currentTime=t;await seeked(v);ts+=67;
+    let r;try{r=pl.detectForVideo(v,ts)}catch(e){samples.push({t,A:null});continue}
+    let img=null;try{fx.drawImage(v,0,0,fw,fh);img=fx.getImageData(0,0,fw,fh).data}catch(e){}
+    const poses=(r.landmarks||[]).map((lm,i)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[i]||[]).map(p=>[p.x,p.y,p.z])}));
+    poses.forEach(p=>{p.c=center(p);p.bb=bboxOf(p.lm);p.h=img?appearance(img,fw,fh,p.lm,sc):null});
+    let P=null;
+    if(poses.length){
+      if(!T.c)P=poses.reduce((a,b)=>b.bb.area>a.bb.area?b:a);
+      else{let best=3.5;for(const q of poses){const c=trackCost(T,q,t,T.n>=8?2:0);if(c<best){best=c;P=q}}}
+    }
+    if(P)updateTrack(T,P,t,poses.length<2||poses.every(q=>q===P||iou(q.bb,P.bb)<.15));
+    samples.push({t,A:P});
+    if(samples.length%5===0){const k=t/dur,el=now()-t0-paused,left=k>.02?el/k-el:0;impProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''} · 다른 메뉴를 써도 됩니다`)}
+  }
+  try{wake&&wake.release()}catch(e){}
+  impProg(1,'콤보 정리 · 난이도 계산 중…');
+  const raw=detectSolo(samples);
+  const lead=S.impStance==='auto'?guessLead(raw):S.impStance==='orthodox'?'L':'R';
+  raw.forEach(p=>{p.role=p.side===lead?'lead':'rear';p.key=keyOf(p.role,p.type)});
+  const groups=groupCombos(raw);
+  const multi=groups.filter(g=>g.length>=2),use=multi.length?multi:groups;
+  const map=new Map();
+  for(const g of use){
+    const keys=g.map(p=>p.key),k=keys.join('-');
+    const gaps=g.slice(1).map((p,i)=>p.t-g[i].t),gap=gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:0;
+    if(!map.has(k))map.set(k,{keys,count:0,gapSum:0,gapN:0,t0:g[0].t,t1:g[g.length-1].t+.5});
+    const c=map.get(k);c.count++;if(gaps.length){c.gapSum+=gap;c.gapN++}
+  }
+  const combos=[...map.values()].map(c=>{c.gap=c.gapN?c.gapSum/c.gapN:0;c.diff=comboDiff(c.keys,c.gap);c.level=diffLevel(c.diff);return c})
+    .sort((a,b)=>b.count-a.count||a.diff-b.diff).slice(0,8);
+  IMP.state='done';IMP.combos=combos;IMP.lead=lead;IMP.total=raw.length;IMP.dur=dur;
+  URL.revokeObjectURL(url);
+  renderImport();
+  beep(1000,.15);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+  if(JOB.state==='idle'){
+    if($('#importScr').classList.contains('on'))$('#jobPill').hidden=true;
+    else{const pl=$('#jobPill');pl.hidden=false;pl.className='done';$('#jobPillTxt').textContent='콤보 분석 완료 · 확인'}
+  }
+}
+function planText(c){
+  const gap=c.level-S.lvl,n=c.keys.length;
+  if(gap>=2&&n>=3)return `내 레벨보다 어려움 → ${n-1}단계로 나눠 추가`;
+  if(gap>=2)return '내 레벨보다 어려움 → 콜 간격을 크게 늘려 추가';
+  if(gap===1)return '한 단계 어려움 → 콜 간격을 늘려 추가';
+  if(gap<=-1)return '내 레벨보다 쉬움 → 빠른 템포로 추가';
+  return '내 레벨에 맞음';
+}
+function renderImport(){
+  $('#impJob').hidden=true;$('#impResult').hidden=false;
+  const cs=IMP.combos||[];
+  $('#impHead').textContent=cs.length?`찾은 콤보 ${cs.length}개`:'콤보를 찾지 못했습니다';
+  $('#impList').innerHTML=cs.map((c,i)=>{
+    const exists=S.custom.some(l=>l.combos&&l.combos[0].join('-')===c.keys.join('-'));
+    return `<label><input type="checkbox" data-i="${i}" ${exists?'':'checked'}><span class="tx"><b><span class="lvtag lv${c.level}">${LVN[c.level]}</span>${esc(comboTxt(c.keys))}</b>
+      <small>난이도 ${c.diff.toFixed(1)} · ${c.count}회 감지${c.gap?` · 간격 ${c.gap.toFixed(2)}초`:''}${exists?' · 이미 추가됨':''}</small><small style="color:var(--ink)">${esc(planText(c))}</small></span></label>`}).join('');
+  $('#impNote').textContent=cs.length?`펀치 ${IMP.total}개 인식 · 영상 속 선수 ${IMP.lead==='L'?'오소독스':'사우스포'}${S.impStance==='auto'?'(자동 판별)':''} · 내 레벨 ${LVN[S.lvl]} 기준으로 조정합니다. 잘못 인식된 콤보는 체크를 해제하세요.`
+    :'펀치를 충분히 인식하지 못했습니다. 한 사람이 전신으로 나오는 영상을 써 보세요.';
+  $('#impAdd').hidden=!cs.length;
+}
+function buildLessons(c,vid,src){
+  const n=c.keys.length,gap=c.level-S.lvl,base='C'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const parts=gap>=2&&n>=3?Array.from({length:n-1},(_,j)=>c.keys.slice(0,j+2)):[c.keys];
+  const ls=parts.map((keys,j)=>{
+    const d=comboDiff(keys,c.gap),level=diffLevel(d),target=Math.max(4,Math.round(9-keys.length*(level>=2?1.3:1)));
+    return {id:base+'_'+j,custom:true,title:comboTxt(c.keys)+(parts.length>1?` · ${j+1}/${parts.length}단계`:''),
+      sub:`${parts.length>1?comboTxt(keys)+' · ':''}난이도 ${d.toFixed(1)} · ${src}`,level,diff:d,demo:[keys],combos:[keys],target,
+      pts:comboTips(keys,c.keys,c.gap,parts.length>1?{j}:null),goal:`콜에 맞춰 ${target}회 성공하면 통과`,
+      video:vid?{id:vid,t0:Math.max(0,c.t0-.6),t1:c.t1+.6}:null,created:Date.now()};
+  });
+  ls.forEach((l,j)=>{if(j<ls.length-1)l.next=ls[j+1].id});
+  return ls;
+}
+$('#impAdd').onclick=async()=>{
+  const sel=[...$('#impList').querySelectorAll('input:checked')].map(x=>IMP.combos[+x.dataset.i]);
+  if(!sel.length){$('#impNote').textContent='추가할 콤보를 하나 이상 선택하세요.';return}
+  const btn=$('#impAdd');btn.disabled=true;btn.textContent='추가하는 중…';
+  let vid='v'+Date.now();try{await IDB.put(vid,IMP.blob)}catch(e){vid=null}
+  for(const c of sel)S.custom.push(...buildLessons(c,vid,IMP.name));
+  save();
+  IMP={state:'idle'};$('#impResult').hidden=true;btn.disabled=false;btn.textContent='선택한 콤보를 레슨으로 추가';
+  if(JOB.state==='idle')$('#jobPill').hidden=true;
+  goTab('learn');setTimeout(()=>{const el=$('#customList');el&&el.scrollIntoView({behavior:'smooth',block:'center'})},100);
+};
+let delArm=0;
+$('#lesDel').onclick=async()=>{
+  const l=LES(curLesson);if(!l||!l.custom)return;
+  if(Date.now()-delArm>3000){delArm=Date.now();$('#lesDel').textContent='한 번 더 누르면 삭제됩니다';setTimeout(()=>{$('#lesDel').textContent='이 레슨 삭제'},3000);return}
+  S.custom.forEach(c=>{if(c.next===l.id)c.next=l.next||null});
+  S.custom=S.custom.filter(c=>c.id!==l.id);delete S.lessons[l.id];save();
+  if(l.video&&!S.custom.some(c=>c.video&&c.video.id===l.video.id))IDB.del(l.video.id).catch(()=>{});
+  $('#lesDel').textContent='이 레슨 삭제';stopDemo();$('#lesVid').pause();goTab('learn');
+};
+$('#jobPill').onclick=()=>{
+  if(JOB.state==='idle'&&IMP.state!=='idle'){openImport();if(IMP.state==='done')$('#jobPill').hidden=true;return}
+  if(JOB.state==='done'&&SA){endJob();renderSpar()}else goTab('spar');
+};
 }
 </script>
 </body>
