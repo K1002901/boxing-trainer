@@ -23,6 +23,7 @@
   --nav:64px;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top);
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--font);letter-spacing:-.01em}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -209,6 +210,19 @@ td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:500}
 .coach em{font-style:normal;color:var(--dim);font-size:12px;font-weight:700;margin-right:4px}
 .mom button{margin-top:8px;min-height:40px;border:0;background:var(--s2);border-radius:10px;padding:0 14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .coachcard{border-left:3px solid var(--red)}
+.job .jobhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.job .jobhead b{font-size:17px}
+#jobPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav) + var(--safe-b) + 10px);z-index:21;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;background:#262A33;color:var(--ink);padding:9px 14px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:calc(100% - 32px)}
+#jobPill[hidden]{display:none}
+body:not(.tabbed) #jobPill{bottom:calc(var(--safe-b) + 14px)}
+#jobPill .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:blink 1.2s infinite}
+#jobPill.done .dot{background:var(--green);animation:none}#jobPill.err .dot{background:var(--red);animation:none}
+#jobPill .pbar{width:56px;height:4px;border-radius:2px;background:var(--s3);overflow:hidden}
+#jobPill .pbar i{display:block;height:100%;width:0;background:var(--gold)}
+#jobPill.done .pbar,#jobPill.err .pbar{display:none}
+@keyframes blink{50%{opacity:.3}}
+.trackq{font-size:13px;color:var(--dim);background:var(--s1);border-radius:var(--r-md);padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.trackq button{border:0;background:var(--s2);border-radius:999px;padding:6px 12px;font-weight:700;flex:none}
 .coachcard.b{border-left-color:var(--blue)}
 </style>
 </head>
@@ -320,6 +334,12 @@ td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:500}
   <label class="btn sub" for="sparFile"><svg class="ic"><use href="#i-up"/></svg>갤러리에서 영상 불러오기</label>
   <input type="file" id="sparFile" accept="video/*" hidden>
   <p class="note" id="sparErr"></p>
+  <div class="card job" id="jobCard" hidden>
+    <div class="jobhead"><b id="jobTitle">분석 중</b><span id="jobPct" class="muted">0%</span></div>
+    <div class="bar big"><i id="sparProg" style="width:0"></i></div>
+    <p class="note" id="sparProgTxt" style="margin-bottom:0"></p>
+    <div class="btns" id="jobBtns"><button class="btn sub" id="sparCancel">분석 취소</button><button class="btn" id="jobView" hidden>결과 보기</button></div>
+  </div>
   <p class="note">폰을 <b>가로로</b> 눕혀 옆에 고정하고 두 사람 전신이 계속 보이게 찍으세요. 3분 영상은 분석에 몇 분 걸립니다.</p>
 
   <div class="sec">Claude 코칭 설정</div>
@@ -409,18 +429,11 @@ td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:500}
   <div class="tbar"><span class="pill" id="sparTimer">0:00</span><button id="sparStop">종료하고 분석</button></div>
 </section>
 
-<section id="sparWork" class="screen">
-  <h2 style="font-size:26px;font-weight:800;margin:40px 0 14px">분석 중…</h2>
-  <div class="bar big"><i id="sparProg" style="width:0"></i></div>
-  <p class="note" id="sparProgTxt"></p>
-  <p class="note">화면을 켜 둔 채 기다려 주세요. 두 선수의 관절을 0.1초 단위로 추적합니다.</p>
-  <button class="btn sub" id="sparCancel">취소</button>
-</section>
-
 <section id="sparRes" class="screen">
   <div class="topbar"><button class="iconbtn" id="sparBack" aria-label="뒤로"><svg class="ic"><use href="#i-back"/></svg></button><h1>분석 결과</h1></div>
   <h2 id="verdict" style="font-size:28px;font-weight:800;margin:0 0 12px;letter-spacing:-.02em"></h2>
   <div class="board" id="board"></div>
+  <div class="trackq"><span id="trackNote"></span><button id="swapBtn">홍·청 바꾸기</button></div>
   <div class="sec">선수별 기록</div>
   <table id="sparTable"></table>
   <div id="roundsWrap"><div class="sec">라운드별 채점 · 10점 머스트</div><table id="roundsTable"></table></div>
@@ -460,6 +473,8 @@ td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:500}
   </div>
   <button class="btn sub" id="homeBtn">홈으로</button>
 </section>
+
+<button id="jobPill" hidden><span class="dot"></span><span id="jobPillTxt">스파링 분석 중</span><span class="pbar"><i id="jobPillBar"></i></span></button>
 
 <!-- ===== 탭 바 ===== -->
 <nav id="nav">
@@ -1179,7 +1194,7 @@ $('#apiKey').oninput=e=>{if(SP.keySave){SP.key=e.target.value.trim();save()}};
   }
 })();
 $('#sparBack').onclick=()=>{try{$('#sparVid').pause()}catch(e){}show('spar')};
-const sparMsg=m=>{$('#sparErr').innerHTML='<b style="color:var(--red)">'+esc(m)+'</b>';show('spar')};
+const sparMsg=m=>{$('#sparErr').innerHTML='<b style="color:var(--red)">'+esc(m)+'</b>';if(!$('#spar').classList.contains('on'))goTab('spar')};
 
 /* --- 촬영 --- */
 let camStream=null,camRec=null,camChunks=[],recT0=0,recTick=0,lastRound=0;
@@ -1215,68 +1230,225 @@ $('#sparStop').onclick=()=>{
   try{rec.stop()}catch(e){stopCamStream();sparMsg('녹화를 끝내지 못했습니다')}
 };
 $('#sparFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)runAnalysis(f)};
-$('#sparCancel').onclick=()=>{sparCancel=true};
+$('#sparCancel').onclick=()=>{if(JOB.state==='run')sparCancel=true;else endJob()};
 
 /* --- 모델 --- */
 async function initPL(){
   if(PL)return PL;
   const m=await import(TV+'/vision_bundle.mjs');
   const fs=await m.FilesetResolver.forVisionTasks(TV+'/wasm');
-  const mk=d=>m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:PL_MODEL,delegate:d},runningMode:'VIDEO',numPoses:2,
+  const mk=d=>m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:PL_MODEL,delegate:d},runningMode:'VIDEO',numPoses:3,
     minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});
   try{PL=await mk('GPU')}catch(e){PL=await mk('CPU')}
   return PL;
 }
 const seeked=v=>new Promise(r=>{let done=false;const f=()=>{if(done)return;done=true;v.removeEventListener('seeked',f);r()};v.addEventListener('seeked',f);setTimeout(f,2000)});
-function setProg(k,t){$('#sparProg').style.width=Math.round(k*100)+'%';$('#sparProgTxt').textContent=t}
 
-/* --- 분석 실행 --- */
+/* --- 백그라운드 작업 표시 --- */
+const JOB={state:'idle',k:0};
+function setProg(k,t){
+  JOB.k=k;const pc=Math.round(k*100)+'%';
+  $('#sparProg').style.width=pc;$('#sparProgTxt').textContent=t;$('#jobPct').textContent=JOB.state==='run'?pc:'';
+  $('#jobPillBar').style.width=pc;if(JOB.state==='run')$('#jobPillTxt').textContent='스파링 분석 '+pc;
+}
+function jobUI(state,title,txt){
+  JOB.state=state;
+  $('#jobCard').hidden=state==='idle';$('#jobTitle').textContent=title||'';
+  if(txt!=null)$('#sparProgTxt').textContent=txt;
+  $('#sparCancel').textContent=state==='run'?'분석 취소':'닫기';
+  $('#jobView').hidden=state!=='done';
+  const pill=$('#jobPill');pill.hidden=state==='idle';pill.className=state==='done'?'done':state==='err'?'err':'';
+  if(state==='done')$('#jobPillTxt').textContent='분석 완료 · 결과 보기';
+  if(state==='err')$('#jobPillTxt').textContent='분석 실패 · 확인';
+  $('#sparRec').disabled=state==='run';$('label[for="sparFile"]').style.opacity=state==='run'?.5:'';$('#sparFile').disabled=state==='run';
+}
+function endJob(){jobUI('idle')}
+function jobFail(m){jobUI('err','분석하지 못했습니다',m);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
+$('#jobView').onclick=()=>{if(SA){endJob();renderSpar()}};
+$('#jobPill').onclick=()=>{
+  if(JOB.state==='done'&&SA){endJob();renderSpar()}
+  else goTab('spar');
+};
+
+/* --- 선수 추적: 위치 + 옷 색 + 체격 --- */
+function hsvBin(r,g,b){
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,sat=mx?(mx-mn)/mx:0;
+  if(sat<.25||v<.2)return 8+Math.min(3,Math.floor(v*4));
+  const d=mx-mn;let h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;
+  return Math.floor(h/6*8)%8;
+}
+function regionHist(img,fw,fh,x0,y0,x1,y1){
+  x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(fw-1,Math.round(x1));y1=Math.min(fh-1,Math.round(y1));
+  if(x1-x0<2||y1-y0<2)return null;
+  const h=new Float32Array(12);let n=0;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=(y*fw+x)*4;h[hsvBin(img[i],img[i+1],img[i+2])]++;n++}
+  if(n<6)return null;for(let k=0;k<12;k++)h[k]/=n;return h;
+}
+function appearance(img,fw,fh,L,sc){
+  const vis=i=>L[i][2]>.3;
+  if(!vis(11)||!vis(12))return null;
+  const sy=(L[11][1]+L[12][1])/2,hipOk=vis(23)&&vis(24);
+  const sw=Math.abs(L[11][0]-L[12][0]);
+  const hy=hipOk?(L[23][1]+L[24][1])/2:sy+Math.max(sw,40)*1.3;
+  const th=Math.max(10,hy-sy),cx=(L[11][0]+L[12][0]+(hipOk?L[23][0]+L[24][0]:L[11][0]+L[12][0]))/4;
+  const hw=Math.max(sw/2,th*.22)*.8;
+  const torso=regionHist(img,fw,fh,(cx-hw)*sc,(sy+th*.12)*sc,(cx+hw)*sc,(hy-th*.08)*sc);
+  let legs=null;
+  if(hipOk){
+    const ky=vis(25)&&vis(26)?(L[25][1]+L[26][1])/2:hy+th*.8,lh=Math.max(10,ky-hy);
+    const hx0=Math.min(L[23][0],L[24][0]),hx1=Math.max(L[23][0],L[24][0]),pad=Math.max(hx1-hx0,th*.3)*.3;
+    legs=regionHist(img,fw,fh,(hx0-pad)*sc,(hy+lh*.05)*sc,(hx1+pad)*sc,(hy+lh*.55)*sc);
+  }
+  return torso||legs?{t:torso,l:legs}:null;
+}
+function bhat(a,b){let s=0;for(let k=0;k<12;k++)s+=Math.sqrt(a[k]*b[k]);return 1-s}
+function appDist(a,b){
+  if(!a||!b)return .5;let d=0,n=0;
+  if(a.t&&b.t){d+=bhat(a.t,b.t);n++}
+  if(a.l&&b.l){d+=bhat(a.l,b.l);n++}
+  return n?d/n:.5;
+}
+function mixApp(m,h,al){
+  const out={t:m.t,l:m.l};
+  for(const k of ['t','l']){if(!h[k])continue;if(!m[k]){out[k]=h[k].slice();continue}const r=new Float32Array(12);for(let i=0;i<12;i++)r[i]=m[k][i]*(1-al)+h[k][i]*al;out[k]=r}
+  return out;
+}
+function bboxOf(L){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const p of L)if(p[2]>.3){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}
+  if(x0>x1){x0=x1=L[0][0];y0=y1=L[0][1]}
+  return {x0,y0,x1,y1,h:Math.max(20,y1-y0),area:Math.max(1,(x1-x0)*(y1-y0))};
+}
+function iou(a,b){
+  const ix=Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)),iy=Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)),I=ix*iy;
+  return I/(a.area+b.area-I);
+}
+function newTrack(){return {c:null,v:[0,0],t:0,size:0,h:null,n:0}}
+function trackCost(tr,p,t,appW){
+  if(!tr.c)return 1;
+  const dt=Math.min(1,t-tr.t),pred=[tr.c[0]+tr.v[0]*dt,tr.c[1]+tr.v[1]*dt];
+  const scale=Math.max(40,tr.size||p.bb.h);
+  let c=(t-tr.t>1.5?.35:1)*Math.hypot(p.c[0]-pred[0],p.c[1]-pred[1])/scale;
+  if(tr.h&&p.h&&tr.n>=8)c+=appW*appDist(tr.h,p.h);
+  if(tr.size)c+=.5*Math.abs(Math.log(p.bb.h/tr.size));
+  return c;
+}
+function assignPoses(poses,T,t,W,appW){
+  const n=poses.length;
+  if(!T.A.c&&!T.B.c){
+    if(n>=2){const s=[...poses].sort((a,b)=>b.bb.area-a.bb.area).slice(0,2).sort((a,b)=>a.c[0]-b.c[0]);return {A:s[0],B:s[1]}}
+    if(n===1)return poses[0].c[0]<W/2?{A:poses[0],B:null}:{A:null,B:poses[0]};
+    return {A:null,B:null};
+  }
+  const MISS=1.6,GATE=3.2;let best={A:null,B:null,cost:MISS*2};
+  for(let i=-1;i<n;i++)for(let j=-1;j<n;j++){
+    if(i>=0&&i===j)continue;
+    let cost=0,ok=true;
+    if(i<0)cost+=MISS;else{const c=trackCost(T.A,poses[i],t,appW);if(c>GATE)ok=false;cost+=c}
+    if(j<0)cost+=MISS;else{const c=trackCost(T.B,poses[j],t,appW);if(c>GATE)ok=false;cost+=c}
+    if(ok&&cost<best.cost)best={A:i<0?null:poses[i],B:j<0?null:poses[j],cost};
+  }
+  return best;
+}
+function updateTrack(tr,P,t,clean){
+  if(tr.c&&t-tr.t<.6){
+    const dt=Math.max(.05,t-tr.t),lim=(tr.size||P.bb.h)*3;
+    let vx=(P.c[0]-tr.c[0])/dt,vy=(P.c[1]-tr.c[1])/dt;const m=Math.hypot(vx,vy);if(m>lim){vx*=lim/m;vy*=lim/m}
+    tr.v=[tr.v[0]*.6+vx*.4,tr.v[1]*.6+vy*.4];
+  }else tr.v=[0,0];
+  tr.c=P.c;tr.t=t;tr.size=tr.size?tr.size*.9+P.bb.h*.1:P.bb.h;
+  if(clean&&P.h){tr.h=tr.h?mixApp(tr.h,P.h,tr.n<20?.15:.04):{t:P.h.t&&P.h.t.slice(),l:P.h.l&&P.h.l.slice()};tr.n++}
+}
+// 2차 보정: 전체 영상의 옷 색 모델로 뒤바뀐 구간을 바로잡음
+function fixSwaps(samples,T){
+  const MA=T.A.h,MB=T.B.h;
+  if(!MA||!MB||T.A.n<8||T.B.n<8)return {fixed:0,distinct:0};
+  const distinct=appDist(MA,MB);
+  if(distinct<.12)return {fixed:0,distinct};
+  const vote=samples.map(s=>{
+    if(s.A&&s.B&&s.A.h&&s.B.h&&!(s.ov>.15)){
+      const keep=appDist(MA,s.A.h)+appDist(MB,s.B.h),flip=appDist(MA,s.B.h)+appDist(MB,s.A.h);
+      return flip+.12<keep?1:keep+.12<flip?-1:0;
+    }
+    const P=s.A||s.B;if(!P||!P.h||(s.A&&s.B))return 0;
+    const dA=appDist(MA,P.h),dB=appDist(MB,P.h),isA=!!s.A;
+    if(isA&&dB+.15<dA)return 1;if(!isA&&dA+.15<dB)return 1;if(Math.abs(dA-dB)>.15)return -1;return 0;
+  });
+  let fixed=0;
+  for(let i=0;i<samples.length;i++){
+    let sum=0;for(let j=Math.max(0,i-4);j<=Math.min(samples.length-1,i+4);j++)sum+=vote[j];
+    if(vote[i]===1&&sum>0||vote[i]===0&&sum>=3){const s=samples[i];[s.A,s.B]=[s.B,s.A];fixed++}
+  }
+  return {fixed,distinct};
+}
+
+/* --- 분석 실행 (백그라운드) --- */
+const waitFree=async()=>{
+  while(!sparCancel&&(document.hidden||running||camRec)){
+    $('#sparProgTxt').textContent=document.hidden?'앱이 화면에 없어서 잠시 멈췄습니다':'카메라를 쓰는 중이라 잠시 멈췄습니다';
+    await sleep(400);
+  }
+};
 async function runAnalysis(blob){
-  sparCancel=false;show('sparWork');setProg(0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
-  let pl;try{pl=await initPL()}catch(e){sparMsg('자세 인식 모델을 불러오지 못했습니다: '+(e.message||e));return}
+  if(JOB.state==='run')return;
+  sparCancel=false;$('#sparErr').textContent='';
+  jobUI('run','스파링 분석 중','');setProg(0,'자세 인식 모델 불러오는 중… (처음 한 번은 10~30초)');
+  if($('#spar').classList.contains('on'))$('#jobCard').scrollIntoView({behavior:'smooth',block:'center'});
+  let pl;try{pl=await initPL()}catch(e){jobFail('자세 인식 모델을 불러오지 못했습니다: '+(e.message||e));return}
   const url=URL.createObjectURL(blob);
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
   try{await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(new Error('영상을 열 수 없습니다 (형식 미지원)'))})}
-  catch(e){sparMsg(e.message);return}
+  catch(e){jobFail(e.message);return}
   if(!isFinite(v.duration)){v.currentTime=1e7;await seeked(v);v.currentTime=0;await seeked(v)}
   const dur=v.duration,W=v.videoWidth,H=v.videoHeight;
-  if(!(dur>1)){sparMsg('영상 길이를 읽을 수 없습니다');return}
+  if(!(dur>1)){jobFail('영상 길이를 읽을 수 없습니다');return}
   let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
-  const step=.1,samples=[];let cA=null,cB=null,ts=0;
+  const fw=240,fh=Math.max(2,Math.round(H*fw/W)),sc=fw/W;
+  const fc=document.createElement('canvas');fc.width=fw;fc.height=fh;const fx=fc.getContext('2d',{willReadFrequently:true});
+  const step=.1,samples=[],T={A:newTrack(),B:newTrack()};let ts=0;
   const center=p=>{const L=p.lm,ok=i=>L[i][2]>.3;let ids=[23,24].filter(ok);if(ids.length<2)ids=[11,12].filter(ok);if(!ids.length)ids=[0];
     return [ids.reduce((a,i)=>a+L[i][0],0)/ids.length,ids.reduce((a,i)=>a+L[i][1],0)/ids.length]};
-  const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const t0=now();
+  const t0=now();let paused=0;
   for(let t=0;t<dur;t+=step){
-    if(sparCancel){try{wake&&wake.release()}catch(e){}show('spar');return}
+    const pw=now();await waitFree();paused+=now()-pw;
+    if(sparCancel){try{wake&&wake.release()}catch(e){}endJob();return}
     v.currentTime=t;await seeked(v);ts+=100;
     let r;try{r=pl.detectForVideo(v,ts)}catch(e){samples.push({t,A:null,B:null});continue}
+    let img=null;try{fx.drawImage(v,0,0,fw,fh);img=fx.getImageData(0,0,fw,fh).data}catch(e){}
     const poses=(r.landmarks||[]).map((lm,i)=>({lm:lm.map(p=>[p.x*W,p.y*H,p.visibility==null?1:p.visibility]),wl:((r.worldLandmarks||[])[i]||[]).map(p=>[p.x,p.y,p.z])}));
-    poses.forEach(p=>p.c=center(p));
-    const smp={t,A:null,B:null};
-    if(poses.length>=2){
-      let [p,q]=poses;
-      if(!cA||!cB){if(p.c[0]>q.c[0])[p,q]=[q,p]}
-      else if(dd(p.c,cA)+dd(q.c,cB)>dd(p.c,cB)+dd(q.c,cA))[p,q]=[q,p];
-      smp.A=p;smp.B=q;
-    }else if(poses.length===1){
-      const p=poses[0];
-      if(!cA&&!cB){if(p.c[0]<W/2)smp.A=p;else smp.B=p}
-      else if(!cB||(cA&&dd(p.c,cA)<=dd(p.c,cB)))smp.A=p;else smp.B=p;
-    }
-    if(smp.A)cA=smp.A.c;if(smp.B)cB=smp.B.c;
+    poses.forEach(p=>{p.c=center(p);p.bb=bboxOf(p.lm);p.h=img?appearance(img,fw,fh,p.lm,sc):null});
+    // 겹침 정도 (겹치면 옷 색이 섞이므로 모델 갱신 안 함)
+    let ov=0;for(let i=0;i<poses.length;i++)for(let j=i+1;j<poses.length;j++)ov=Math.max(ov,iou(poses[i].bb,poses[j].bb));
+    const both=T.A.n>=8&&T.B.n>=8,distinct=both?appDist(T.A.h,T.B.h):0;
+    const appW=!both?0:distinct<.12?.6:2.5;
+    const as=assignPoses(poses,T,t,W,appW);
+    const smp={t,A:as.A,B:as.B,ov};
+    if(smp.A)updateTrack(T.A,smp.A,t,ov<.15);
+    if(smp.B)updateTrack(T.B,smp.B,t,ov<.15);
     samples.push(smp);
     if(samples.length%5===0){
-      const k=t/dur,el=now()-t0,left=k>.02?el/k-el:0;
-      setProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''}`);
+      const k=t/dur,el=now()-t0-paused,left=k>.02?el/k-el:0;
+      setProg(k,`${fmt(t)} / ${fmt(dur)} 분석 중${left?' · 남은 시간 약 '+fmt(left):''} · 다른 메뉴를 써도 됩니다`);
     }
   }
-  setProg(1,'점수 계산 · 주요 장면 캡처 중…');
-  SA=Object.assign({url,blob,dur,W,H,step,samples,coach:null},scoreSparring(samples,dur));
-  try{await captureMoments(v)}catch(e){}
+  setProg(1,'선수 구분 보정 · 점수 계산 · 주요 장면 캡처 중…');
+  const fx2=fixSwaps(samples,T);
+  SA=Object.assign({url,blob,v,dur,W,H,step,samples,coach:null,track:fx2},scoreSparring(samples,dur));
+  try{await waitFree();await captureMoments(v)}catch(e){}
   try{wake&&wake.release()}catch(e){}
-  renderSpar();
+  jobUI('done','분석 완료',`${fmt(dur)} 영상 분석이 끝났습니다.`);
+  beep(1000,.15);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+  if($('#spar').classList.contains('on')){endJob();renderSpar()}
 }
+$('#swapBtn').onclick=async()=>{
+  if(!SA)return;
+  const b=$('#swapBtn');b.disabled=true;b.textContent='바꾸는 중…';
+  for(const s of SA.samples)[s.A,s.B]=[s.B,s.A];
+  Object.assign(SA,scoreSparring(SA.samples,SA.dur),{coach:null});
+  try{await captureMoments(SA.v)}catch(e){}
+  b.disabled=false;b.textContent='홍·청 바꾸기';
+  renderSpar();
+};
 
 /* --- 펀치·적중 판정 --- */
 const ARM={L:{sh:11,el:13,wr:15},R:{sh:12,el:14,wr:16}};
@@ -1440,6 +1612,10 @@ function renderSpar(){
   $('#roundsWrap').style.display=SA.rounds.length?'':'none';
   $('#roundsTable').innerHTML=`<tr><th>라운드</th><th style="color:${COL.A}">${esc(nm('A'))}</th><th style="color:${COL.B}">${esc(nm('B'))}</th></tr>`+
     SA.rounds.map(r=>`<tr><td>${r.r}R (타격 ${r.pa}:${r.pb})</td><td>${r.sa}</td><td>${r.sb}</td></tr>`).join('');
+  const tq=SA.track||{};
+  $('#trackNote').textContent=tq.distinct==null||tq.distinct===0?'선수 구분: 위치 기준 (옷 색 정보 부족)':
+    tq.distinct<.12?'두 선수 옷 색이 비슷해 구분이 부정확할 수 있습니다. 다른 색 옷을 입고 찍으면 정확해집니다.':
+    `선수 구분: 옷 색 기준${tq.fixed?` · 뒤바뀐 ${(tq.fixed*SA.step).toFixed(1)}초 보정`:''}`;
   renderMoments();renderCoach();
   const vid=$('#sparVid');vid.src=SA.url;
   show('sparRes');scrollTo(0,0);
